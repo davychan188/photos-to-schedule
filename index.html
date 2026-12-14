@@ -464,14 +464,14 @@ footer.note {
 
       <section class="card remarks-card" id="remarks-card" aria-labelledby="remarks-title">
         <h2 id="remarks-title">寫入現有 Excel 的 Remarks</h2>
-        <p class="hint" style="margin:0;">選擇或放下現有的樹木清單 .xlsx，工具會按樹號（例如 T003 = T3）把上面分析出的 Conditions 寫入 Remarks 欄，並刪除該列原有的 Remarks 文字（直接取代，不會附加）。如相片沒有狀況（只有概覽或 Whole view、Crown、Tag、Trunk base 等相片），該列 Remarks 會被清空。相片中沒有的樹號不會改動。Conditions 為 Removed 的樹，Health、Structure、Form（如有）會改為「-」。格式、其他欄、其他工作表及註解都會保留。</p>
+        <p class="hint" style="margin:0;">選擇或放下現有的樹木清單（.xlsx / .xlsm / Excel 97-2003 .xls），工具會按樹號（例如 T003 = T3、CPT001 = T1、BE-T0004 = T4）把上面分析出的 Conditions 寫入 Remarks 欄，並刪除該列原有的 Remarks 文字（直接取代，不會附加）。如工作表有 Tree No. 但沒有 Remarks 欄，會自動加一欄 Remarks。如相片沒有狀況（只有概覽或 Whole view、Crown、Tag、Trunk base 等相片），該列 Remarks 會被清空。相片中沒有的樹號不會改動。Conditions 為 Removed 的樹，Health、Structure、Form（如有）會改為「-」。.xls 會讀入後輸出為 .xlsx；格式盡量保留，其他工作表一併保留。</p>
         <div class="drop" id="xlsx-drop">
-          <strong>把樹木清單 .xlsx 放下這裡</strong>
+          <strong>把樹木清單 .xlsx / .xlsm / .xls 放下這裡</strong>
           <p>或從「檔案」選擇 Excel 檔案。</p>
           <div class="row-actions" style="margin-top:12px;justify-content:center;">
             <button type="button" class="btn btn-primary" id="pick-xlsx-btn">選擇 Excel 樹木清單</button>
           </div>
-          <input id="xlsx-input" class="file-input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <input id="xlsx-input" class="file-input" type="file" accept=".xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.ms-excel.sheet.macroEnabled.12">
         </div>
         <p class="rm-status hint" id="rm-status" role="status">尚未選擇 Excel 檔案。</p>
         <div id="rm-result" hidden>
@@ -1525,70 +1525,716 @@ footer.note {
   function normHeader(s) {
     return String(s || "").replace(/\s+/g, " ").trim().toLowerCase().replace(/[\s.:：．。]+$/g, "").replace(/\s+/g, " ");
   }
-  var TREE_HEADERS = ["tree no", "tree number", "tree no.", "樹木編號", "樹木編號 no"];
-  var REMARK_HEADERS = ["remarks", "remark", "備註"];
   function isTreeHeader(s) {
     var h = normHeader(s);
     return h === "tree no" || h === "tree number" || h === "樹木編號" || h === "tree id";
   }
+  // Prefer free-text Remarks; reject Remarks*, Remarks in TPRP, Suitability Remarks.
   function isRemarkHeader(s) {
     var h = normHeader(s);
-    return h === "remarks" || h === "remark" || h === "備註";
+    if (h === "remarks" || h === "remark" || h === "備註") return true;
+    return false;
+  }
+  function isWeakRemarkHeader(s) {
+    var h = normHeader(s);
+    return h.indexOf("remark") === 0 || h.indexOf("備註") === 0;
   }
 
+  // Accept site prefixes glued to T inside Tree No. values (CPT001, TG-T0001, PN-T001, BE-T0004).
+  // Reject bare noise such as STREET1 only when the match would use a mid-word T with trailing digits
+  // that are not a clear tree-number pattern; alphanumeric site codes before T are allowed.
   function normaliseTreeId(value) {
     var s = String(value == null ? "" : value).trim();
     if (!s) return null;
     var m = s.match(/^(.*?)[Tt]\s*0*(\d+)\s*([A-Za-z])?$/);
-    if (!m) {
-      // Numeric-looking only? not a tree id.
-      return null;
-    }
+    if (!m) return null;
     var prefix = m[1];
-    if (prefix && /[A-Za-z0-9]$/.test(prefix) && !/[\s\-_#:：]$/.test(prefix)) {
-      // e.g. "STREET1" — letter immediately before T means not a tree prefix
-      return null;
+    if (prefix) {
+      // Separators before T are fine (TG-, PN-, BE-).
+      if (/[\s\-_#:：]$/.test(prefix)) {
+        // ok
+      } else if (/^[A-Za-z0-9]+$/.test(prefix)) {
+        // Site code glued to T, e.g. CPT001 → prefix "CP"
+        // ok
+      } else {
+        return null;
+      }
     }
     return "T" + String(parseInt(m[2], 10)) + (m[3] ? m[3].toLowerCase() : "");
   }
 
+  var HEADER_SCAN_MAX = 80;
+
   function locateHeaders(sheetsData) {
-    var best = null;
+    var candidates = [];
     sheetsData.forEach(function (sd) {
-      var treeHits = [], remarkHits = [];
+      var treeHits = [], remarkHits = [], weakRemarkHits = [];
       sd.rows.forEach(function (row) {
-        if (row.row > 40) return;
+        if (row.row > HEADER_SCAN_MAX) return;
         Object.keys(row.cells).forEach(function (c) {
           var cell = row.cells[c];
           if (isTreeHeader(cell.text)) treeHits.push({ row: row.row, col: cell.col });
-          if (isRemarkHeader(cell.text)) remarkHits.push({ row: row.row, col: cell.col });
+          if (isRemarkHeader(cell.text)) remarkHits.push({ row: row.row, col: cell.col, weak: false });
+          else if (isWeakRemarkHeader(cell.text)) weakRemarkHits.push({ row: row.row, col: cell.col, weak: true });
         });
       });
-      if (!treeHits.length || !remarkHits.length) return;
-      // Prefer tree header; remarks column: same row preferred, else nearest remark header.
+      if (!treeHits.length) return;
+      var remarks = remarkHits.length ? remarkHits : weakRemarkHits;
       var choice = null;
-      treeHits.forEach(function (t) {
-        remarkHits.forEach(function (rk) {
-          var score = Math.abs(rk.row - t.row);
-          if (!choice || score < choice.score) choice = { tree: t, remark: rk, score: score };
+      if (remarks.length) {
+        treeHits.forEach(function (t) {
+          remarks.forEach(function (rk) {
+            var score = Math.abs(rk.row - t.row) + (rk.weak ? 100 : 0);
+            if (!choice || score < choice.score) choice = { tree: t, remark: rk, score: score };
+          });
         });
-      });
-      var headerRow = Math.max(choice.tree.row, choice.remark.row);
-      var cand = {
+      } else {
+        // Tree No. only — Remarks column will be added.
+        choice = { tree: treeHits[0], remark: null, score: 1000 };
+        treeHits.forEach(function (t) {
+          if (t.row < choice.tree.row) choice = { tree: t, remark: null, score: 1000 };
+        });
+      }
+      var headerRow = choice.remark ? Math.max(choice.tree.row, choice.remark.row) : choice.tree.row;
+      candidates.push({
         sheet: sd,
         treeCol: choice.tree.col,
-        remarkCol: choice.remark.col,
+        remarkCol: choice.remark ? choice.remark.col : null,
         treeHeaderRow: choice.tree.row,
-        remarkHeaderRow: choice.remark.row,
+        remarkHeaderRow: choice.remark ? choice.remark.row : choice.tree.row,
         headerRow: headerRow,
-        both: true
-      };
-      if (!best || sd.index < best.sheet.index) {
-        if (!best) best = cand;
-        else best = best; // keep first sheet in workbook order
-      }
+        hasRemarks: !!choice.remark,
+        score: choice.score
+      });
     });
-    return best;
+    if (!candidates.length) return null;
+    // Prefer a sheet that already has Remarks, then lower score, then earlier sheet.
+    candidates.sort(function (a, b) {
+      if (a.hasRemarks !== b.hasRemarks) return a.hasRemarks ? -1 : 1;
+      if (a.score !== b.score) return a.score - b.score;
+      return a.sheet.index - b.sheet.index;
+    });
+    return candidates[0];
+  }
+
+  function headerText(s) {
+    return String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  }
+
+  // Health / Structure / Form only from header-band cells — never from data remarks.
+  function locateConditionColumns(sd, headerRow, remarkCol) {
+    var found = { health: null, structure: null, form: null };
+    function consider(key, col, row, text) {
+      if (remarkCol != null && col === remarkCol) return;
+      var dist = Math.abs(row - headerRow);
+      if (!found[key] || dist < found[key].dist) found[key] = { col: col, row: row, dist: dist, header: text };
+    }
+    var lo = Math.max(1, headerRow - 2);
+    var hiWord = headerRow + 2;
+    var hiLetter = headerRow;
+    sd.rows.forEach(function (row) {
+      if (row.row < lo || row.row > hiWord) return;
+      Object.keys(row.cells).forEach(function (c) {
+        var text = String(row.cells[c].text || '');
+        var raw = text.replace(/\s+/g, ' ').trim();
+        var h = headerText(text);
+        if (!h) return;
+        var col = Number(c);
+        var compact = h.replace(/[\s.:：*]+$/g, '');
+        var onLetterBand = row.row <= hiLetter;
+        if (h.indexOf('health') !== -1) consider('health', col, row.row, text);
+        else if (onLetterBand && (raw === 'H' || compact === 'h')) consider('health', col, row.row, text);
+        if (h.indexOf('structur') !== -1) consider('structure', col, row.row, text);
+        else if (onLetterBand && (raw === 'S' || compact === 's')) consider('structure', col, row.row, text);
+        if (compact === 'form' || compact === 'tree form' || compact.indexOf('tree condition') === 0) {
+          consider('form', col, row.row, text);
+        } else if (onLetterBand && raw === 'F') {
+          consider('form', col, row.row, text);
+        }
+      });
+    });
+    var used = Object.create(null);
+    ['health', 'structure', 'form'].forEach(function (k) {
+      if (!found[k]) return;
+      if (used[found[k].col]) { found[k] = null; return; }
+      used[found[k].col] = k;
+    });
+    return found;
+  }
+  function isRemovedOnly(conditions) {
+    return String(conditions || "").trim().toLowerCase() === "removed";
+  }
+
+  function maxColInRows(sd, upToRow) {
+    var max = 0;
+    sd.rows.forEach(function (row) {
+      if (upToRow != null && row.row > upToRow) return;
+      Object.keys(row.cells).forEach(function (c) {
+        var n = Number(c);
+        if (n > max) max = n;
+      });
+    });
+    return max;
+  }
+
+  function findHeaderRowObj(sd, headerRow) {
+    for (var i = 0; i < sd.rows.length; i++) if (sd.rows[i].row === headerRow) return sd.rows[i];
+    return null;
+  }
+
+  /* ---- Excel 97-2003 .xls (CFB + BIFF8) reader → synthetic xlsx files ---- */
+
+  function isCfb(buf) {
+    return buf && buf.length >= 8 && buf[0] === 0xD0 && buf[1] === 0xCF && buf[2] === 0x11 && buf[3] === 0xE0;
+  }
+  function isZipBuf(buf) {
+    return buf && buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4B && (buf[2] === 0x03 || buf[2] === 0x05 || buf[2] === 0x07);
+  }
+
+  function readU16LE(b, o) { return b[o] | (b[o + 1] << 8); }
+  function readU32LE(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+  function readI16LE(b, o) { var v = readU16LE(b, o); return v > 0x7FFF ? v - 0x10000 : v; }
+
+  function decodeCodePage(bytes, codepage) {
+    var encName = "utf-8";
+    if (codepage === 950 || codepage === 957) encName = "big5";
+    else if (codepage === 936) encName = "gbk";
+    else if (codepage === 932) encName = "shift-jis";
+    else if (codepage === 949) encName = "euc-kr";
+    else if (codepage === 1252 || codepage === 1000) encName = "windows-1252";
+    else if (codepage === 1200) {
+      // UTF-16LE already handled elsewhere
+      encName = "utf-8";
+    }
+    try {
+      if (typeof TextDecoder !== "undefined") return new TextDecoder(encName, { fatal: false }).decode(bytes);
+    } catch (e1) {
+      try {
+        if (typeof TextDecoder !== "undefined") return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+      } catch (e2) { /* fall through */ }
+    }
+    var out = "";
+    for (var i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+    return out;
+  }
+
+  function decodeBiffString(buf, offset, chars, compressed, codepage) {
+    // compressed: 1 byte/char (code page); else UTF-16LE
+    if (compressed) {
+      var bytes = buf.subarray(offset, offset + chars);
+      return { text: decodeCodePage(bytes, codepage), bytes: chars };
+    }
+    var u8 = buf.subarray(offset, offset + chars * 2);
+    var out = "";
+    for (var i = 0; i + 1 < u8.length; i += 2) {
+      out += String.fromCharCode(u8[i] | (u8[i + 1] << 8));
+    }
+    return { text: out, bytes: chars * 2 };
+  }
+
+  function parseCfb(buf) {
+    var sectorShift = readU16LE(buf, 0x1E);
+    var miniShift = readU16LE(buf, 0x20);
+    var sectorSize = 1 << sectorShift;
+    var miniSize = 1 << miniShift;
+    var dirSec = readU32LE(buf, 0x30);
+    var fatCount = readU32LE(buf, 0x2C);
+    var miniFatSec = readU32LE(buf, 0x3C);
+    var difatSec = readU32LE(buf, 0x44);
+    var difatCount = readU32LE(buf, 0x48);
+    var miniCutoff = readU32LE(buf, 0x38);
+
+    function sectorOffset(sec) { return (sec + 1) * sectorSize; }
+
+    // Build FAT
+    var fat = [];
+    var difat = [];
+    for (var i = 0; i < 109; i++) difat.push(readU32LE(buf, 0x4C + i * 4));
+    var dsec = difatSec;
+    for (var d = 0; d < difatCount; d++) {
+      if (dsec >= 0xFFFFFFFE) break;
+      var off = sectorOffset(dsec);
+      for (var j = 0; j < sectorSize / 4 - 1; j++) difat.push(readU32LE(buf, off + j * 4));
+      dsec = readU32LE(buf, off + sectorSize - 4);
+    }
+    for (var f = 0; f < difat.length && fat.length / (sectorSize / 4) < fatCount; f++) {
+      var fs = difat[f];
+      if (fs >= 0xFFFFFFFE) continue;
+      var fo = sectorOffset(fs);
+      for (var k = 0; k < sectorSize / 4; k++) fat.push(readU32LE(buf, fo + k * 4));
+    }
+
+    function readChain(start, maxBytes) {
+      var chunks = [];
+      var sec = start;
+      var total = 0;
+      var guard = 0;
+      while (sec < 0xFFFFFFFE && guard++ < 1000000) {
+        var so = sectorOffset(sec);
+        var take = sectorSize;
+        if (maxBytes != null && total + take > maxBytes) take = maxBytes - total;
+        chunks.push(buf.subarray(so, so + take));
+        total += take;
+        if (maxBytes != null && total >= maxBytes) break;
+        sec = fat[sec];
+        if (sec == null) break;
+      }
+      var out = new Uint8Array(total);
+      var p = 0;
+      chunks.forEach(function (c) { out.set(c, p); p += c.length; });
+      return out;
+    }
+
+    // Mini FAT
+    var miniFat = [];
+    if (miniFatSec < 0xFFFFFFFE) {
+      var miniFatData = readChain(miniFatSec, null);
+      for (var m = 0; m + 4 <= miniFatData.length; m += 4) miniFat.push(readU32LE(miniFatData, m));
+    }
+
+    // Directory
+    var dirData = readChain(dirSec, null);
+    var entries = [];
+    for (var e = 0; e + 128 <= dirData.length; e += 128) {
+      var nameChars = readU16LE(dirData, e + 64);
+      var name = "";
+      for (var n = 0; n < Math.min(32, (nameChars / 2) | 0); n++) {
+        var ch = readU16LE(dirData, e + n * 2);
+        if (ch === 0) break;
+        name += String.fromCharCode(ch);
+      }
+      entries.push({
+        name: name,
+        type: dirData[e + 66],
+        start: readU32LE(dirData, e + 116),
+        size: readU32LE(dirData, e + 120)
+      });
+    }
+
+    var root = entries[0];
+    var miniStream = null;
+    if (root && root.start < 0xFFFFFFFE && root.size) {
+      miniStream = readChain(root.start, root.size);
+    }
+
+    function readStream(entry) {
+      if (!entry || entry.size === 0) return new Uint8Array(0);
+      if (entry.size < miniCutoff && miniStream && miniFat.length) {
+        var chunks = [];
+        var sec = entry.start;
+        var left = entry.size;
+        var guard = 0;
+        while (sec < 0xFFFFFFFE && left > 0 && guard++ < 1000000) {
+          var so = sec * miniSize;
+          var take = Math.min(miniSize, left);
+          chunks.push(miniStream.subarray(so, so + take));
+          left -= take;
+          sec = miniFat[sec];
+          if (sec == null) break;
+        }
+        var out = new Uint8Array(entry.size);
+        var p = 0;
+        chunks.forEach(function (c) { out.set(c, p); p += c.length; });
+        return out;
+      }
+      return readChain(entry.start, entry.size);
+    }
+
+    return { entries: entries, readStream: readStream };
+  }
+
+  function decodeRk(rk) {
+    var value;
+    if (rk & 0x02) {
+      value = rk >> 2;
+      if (value & 0x20000000) value -= 0x40000000;
+    } else {
+      var buf = new ArrayBuffer(8);
+      var view = new DataView(buf);
+      view.setUint32(4, rk & 0xFFFFFFFC, true);
+      value = view.getFloat64(0, true);
+    }
+    if (rk & 0x01) value = value / 100;
+    return value;
+  }
+
+  function readBiffRecords(stream) {
+    var recs = [];
+    var p = 0;
+    while (p + 4 <= stream.length) {
+      var type = readU16LE(stream, p);
+      var len = readU16LE(stream, p + 2);
+      p += 4;
+      if (p + len > stream.length) break;
+      recs.push({ type: type, data: stream.subarray(p, p + len), offset: p - 4 });
+      p += len;
+      if (type === 0x000A) { /* EOF */ }
+    }
+    return recs;
+  }
+
+  function parseXlsToFiles(buf) {
+    var cfb = parseCfb(buf);
+    var bookEntry = null;
+    for (var i = 0; i < cfb.entries.length; i++) {
+      var nm = cfb.entries[i].name;
+      if (nm === "Workbook" || nm === "Book") { bookEntry = cfb.entries[i]; break; }
+    }
+    if (!bookEntry) throw new Error("這不是有效的 .xls 活頁簿（找不到 Workbook 串流）");
+    var stream = cfb.readStream(bookEntry);
+    var recs = readBiffRecords(stream);
+
+    var codepage = 1252;
+    var sheetsMeta = [];
+    var sst = [];
+    var sheetStarts = []; // absolute offsets into stream for BOUNDSHEET
+
+    // First pass: globals until first worksheet BOF is tricky; use BOUNDSHEET offsets.
+    for (var r = 0; r < recs.length; r++) {
+      var rec = recs[r];
+      if (rec.type === 0x0042 && rec.data.length >= 2) { // CODEPAGE
+        codepage = readU16LE(rec.data, 0);
+      } else if (rec.type === 0x0085 && rec.data.length >= 8) { // BOUNDSHEET
+        var pos = readU32LE(rec.data, 0);
+        var hidden = rec.data[4];
+        var typ = rec.data[5];
+        var nameLen = rec.data[6];
+        var compressed = rec.data[7] === 0;
+        var nameDecoded = decodeBiffString(rec.data, 8, nameLen, compressed, codepage);
+        sheetsMeta.push({ offset: pos, name: nameDecoded.text || ("Sheet" + (sheetsMeta.length + 1)), hidden: hidden, typ: typ });
+      } else if (rec.type === 0x00FC) { // SST
+        // total / unique then strings; may CONTINUE
+        var unique = readU32LE(rec.data, 4);
+        var chunks = [rec.data.subarray(8)];
+        var rr = r + 1;
+        while (rr < recs.length && recs[rr].type === 0x003C) { // CONTINUE
+          chunks.push(recs[rr].data);
+          rr++;
+        }
+        // Flatten with CONTINUE encoding flags
+        var flat = [];
+        chunks.forEach(function (c, idx) {
+          if (idx === 0) flat.push(c);
+          else flat.push(c); // CONTINUE may start with encoding flag consumed per-string
+        });
+        var joined = new Uint8Array(flat.reduce(function (n, c) { return n + c.length; }, 0));
+        var jp = 0;
+        flat.forEach(function (c) { joined.set(c, jp); jp += c.length; });
+
+        // Parse strings across CONTINUE boundaries carefully
+        sst = parseSst(recs, r, unique, codepage);
+        // skip CONTINUE already handled inside parseSst; advance r? leave as is — duplicates ok for globals pass
+      }
+    }
+
+    function parseSst(allRecs, startIdx, unique, cp) {
+      var out = [];
+      var idx = startIdx;
+      var data = allRecs[idx].data;
+      var pos = 8; // skip totals
+      var cur = data;
+
+      function need(n) {
+        while (pos + n > cur.length) {
+          idx++;
+          if (idx >= allRecs.length || allRecs[idx].type !== 0x003C) throw new Error("SST 字串表不完整");
+          // CONTINUE: if mid-string, first byte may be encoding flag — handled by caller
+          var next = allRecs[idx].data;
+          var merged = new Uint8Array(cur.length + next.length);
+          merged.set(cur, 0);
+          merged.set(next, cur.length);
+          cur = merged;
+        }
+      }
+
+      function readChars(charCount, isByte) {
+        var byteLen = isByte ? charCount : charCount * 2;
+        // May span CONTINUE: when we cross, CONTINUE starts with a new encoding flag
+        var text = "";
+        var left = charCount;
+        var encByte = isByte;
+        while (left > 0) {
+          var availChars = encByte ? (cur.length - pos) : Math.floor((cur.length - pos) / 2);
+          if (availChars <= 0) {
+            idx++;
+            if (idx >= allRecs.length || allRecs[idx].type !== 0x003C) throw new Error("SST 字串表不完整");
+            cur = allRecs[idx].data;
+            pos = 0;
+            need(1);
+            encByte = cur[pos] === 0;
+            pos += 1;
+            continue;
+          }
+          var take = Math.min(left, availChars);
+          var dec = decodeBiffString(cur, pos, take, encByte, cp);
+          text += dec.text;
+          pos += dec.bytes;
+          left -= take;
+        }
+        return text;
+      }
+
+      for (var s = 0; s < unique; s++) {
+        need(3);
+        var chars = readU16LE(cur, pos); pos += 2;
+        var flags = cur[pos]; pos += 1;
+        var rt = (flags & 0x08) ? 1 : 0;
+        var sz = (flags & 0x04) ? 1 : 0;
+        var isByte = (flags & 0x01) === 0;
+        var runCount = 0, extLen = 0;
+        if (rt) { need(2); runCount = readU16LE(cur, pos); pos += 2; }
+        if (sz) { need(4); extLen = readU32LE(cur, pos); pos += 4; }
+        var text = chars ? readChars(chars, isByte) : "";
+        if (rt) {
+          need(runCount * 4);
+          pos += runCount * 4;
+        }
+        if (sz) {
+          need(extLen);
+          pos += extLen;
+        }
+        out.push(text);
+      }
+      return out;
+    }
+
+    // Build sheet cell maps by seeking to each BOUNDSHEET offset
+    function cellsForSheet(absOffset) {
+      var cells = Object.create(null); // "r,c" -> string
+      var maxR = 0, maxC = 0;
+      var p = absOffset;
+      if (p + 4 > stream.length) return { cells: cells, maxR: 0, maxC: 0 };
+      // Expect BOF
+      var bofType = readU16LE(stream, p);
+      if (bofType !== 0x0809 && bofType !== 0x0409) {
+        // still try
+      }
+      while (p + 4 <= stream.length) {
+        var type = readU16LE(stream, p);
+        var len = readU16LE(stream, p + 2);
+        var data = stream.subarray(p + 4, p + 4 + len);
+        p += 4 + len;
+        if (type === 0x000A) break; // EOF
+        if (type === 0x0203 && data.length >= 14) { // NUMBER
+          var row = readU16LE(data, 0), col = readU16LE(data, 2);
+          var view = new DataView(data.buffer, data.byteOffset + 6, 8);
+          var num = view.getFloat64(0, true);
+          cells[row + "," + col] = String(num);
+          if (row > maxR) maxR = row; if (col > maxC) maxC = col;
+        } else if (type === 0x027E && data.length >= 10) { // RK
+          var row2 = readU16LE(data, 0), col2 = readU16LE(data, 2);
+          var rk = readU32LE(data, 6);
+          cells[row2 + "," + col2] = String(decodeRk(rk));
+          if (row2 > maxR) maxR = row2; if (col2 > maxC) maxC = col2;
+        } else if (type === 0x00BD) { // MULRK
+          var row3 = readU16LE(data, 0);
+          var colFirst = readU16LE(data, 2);
+          var pos3 = 4;
+          var nRk = ((data.length - 6) / 6) | 0;
+          for (var i3 = 0; i3 < nRk; i3++) {
+            var rk3 = readU32LE(data, pos3 + 2);
+            var c3 = colFirst + i3;
+            cells[row3 + "," + c3] = String(decodeRk(rk3));
+            if (c3 > maxC) maxC = c3;
+            pos3 += 6;
+          }
+          if (row3 > maxR) maxR = row3;
+        } else if (type === 0x00FD && data.length >= 10) { // LABELSST
+          var row4 = readU16LE(data, 0), col4 = readU16LE(data, 2);
+          var si = readU32LE(data, 6);
+          cells[row4 + "," + col4] = sst[si] != null ? String(sst[si]) : "";
+          if (row4 > maxR) maxR = row4; if (col4 > maxC) maxC = col4;
+        } else if (type === 0x0204) { // LABEL
+          var row5 = readU16LE(data, 0), col5 = readU16LE(data, 2);
+          var nch = readU16LE(data, 6);
+          var flag = data[8];
+          var compressed5 = flag === 0;
+          var dec5 = decodeBiffString(data, 9, nch, compressed5, codepage);
+          cells[row5 + "," + col5] = dec5.text;
+          if (row5 > maxR) maxR = row5; if (col5 > maxC) maxC = col5;
+        } else if (type === 0x0006 || type === 0x0406) { // FORMULA
+          if (data.length >= 14) {
+            var row6 = readU16LE(data, 0), col6 = readU16LE(data, 2);
+            var b0 = data[6], b1 = data[7], b2 = data[8], b3 = data[9], b4 = data[10], b5 = data[11], b6 = data[12], b7 = data[13];
+            // formula result: if bytes 6-13 look like IEEE float (not special), use float; special if 6-7=0xFFFF pattern
+            if (b6 === 0xFF && b7 === 0xFF) {
+              if (b0 === 1) cells[row6 + "," + col6] = b2 ? "TRUE" : "FALSE";
+              else if (b0 === 0) cells[row6 + "," + col6] = ""; // string follows in STRING record — skip
+              else if (b0 === 2) cells[row6 + "," + col6] = ""; // error
+              else cells[row6 + "," + col6] = "";
+            } else {
+              var dv = new DataView(data.buffer, data.byteOffset + 6, 8);
+              cells[row6 + "," + col6] = String(dv.getFloat64(0, true));
+            }
+            if (row6 > maxR) maxR = row6; if (col6 > maxC) maxC = col6;
+          }
+        } else if (type === 0x0205 && data.length >= 8) { // BOOLERR
+          var row7 = readU16LE(data, 0), col7 = readU16LE(data, 2);
+          if (data[7] === 0) cells[row7 + "," + col7] = data[6] ? "TRUE" : "FALSE";
+          else cells[row7 + "," + col7] = "";
+          if (row7 > maxR) maxR = row7; if (col7 > maxC) maxC = col7;
+        }
+      }
+      return { cells: cells, maxR: maxR, maxC: maxC };
+    }
+
+    var sheetDatas = sheetsMeta.filter(function (s) { return s.typ === 0; }).map(function (s) {
+      return { name: s.name, data: cellsForSheet(s.offset) };
+    });
+    if (!sheetDatas.length && sheetsMeta.length) {
+      sheetDatas = sheetsMeta.map(function (s) { return { name: s.name, data: cellsForSheet(s.offset) }; });
+    }
+    if (!sheetDatas.length) throw new Error(" .xls 沒有可讀的工作表");
+
+    // Build shared string table for synthetic xlsx
+    var shared = [];
+    var sharedIndex = Object.create(null);
+    function si(text) {
+      var t = String(text == null ? "" : text);
+      if (Object.prototype.hasOwnProperty.call(sharedIndex, t)) return sharedIndex[t];
+      var i = shared.length;
+      shared.push(t);
+      sharedIndex[t] = i;
+      return i;
+    }
+
+    function colName(n0) { // 0-based
+      return numToCol(n0 + 1);
+    }
+
+    var files = [];
+    files.push({
+      name: "[Content_Types].xml",
+      data: enc(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        sheetDatas.map(function (_, i) {
+          return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+        }).join("") +
+        "</Types>"
+      )
+    });
+    files.push({
+      name: "_rels/.rels",
+      data: enc(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        "</Relationships>"
+      )
+    });
+    files.push({
+      name: "xl/_rels/workbook.xml.rels",
+      data: enc(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        sheetDatas.map(function (_, i) {
+          return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>';
+        }).join("") +
+        '<Relationship Id="rId' + (sheetDatas.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>' +
+        '<Relationship Id="rId' + (sheetDatas.length + 2) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        "</Relationships>"
+      )
+    });
+    files.push({
+      name: "xl/workbook.xml",
+      data: enc(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        "<sheets>" +
+        sheetDatas.map(function (s, i) {
+          return '<sheet name="' + xmlEscape(s.name).replace(/"/g, "&quot;") + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>';
+        }).join("") +
+        "</sheets></workbook>"
+      )
+    });
+    files.push({
+      name: "xl/styles.xml",
+      data: enc(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<fonts count="1"><font><sz val="11"/><color theme="1"/><name val="Calibri"/></font></fonts>' +
+        '<fills count="1"><fill><patternFill patternType="none"/></fill></fills>' +
+        '<borders count="1"><border/></borders>' +
+        '<cellStyleXfs count="1"><xf/></cellStyleXfs>' +
+        '<cellXfs count="1"><xf/></cellXfs>' +
+        "</styleSheet>"
+      )
+    });
+
+    sheetDatas.forEach(function (s, siIdx) {
+      var d = s.data;
+      var rowsXml = [];
+      // group by row
+      var byRow = Object.create(null);
+      Object.keys(d.cells).forEach(function (key) {
+        var parts = key.split(",");
+        var r0 = parseInt(parts[0], 10), c0 = parseInt(parts[1], 10);
+        if (!byRow[r0]) byRow[r0] = [];
+        byRow[r0].push({ c: c0, v: d.cells[key] });
+      });
+      Object.keys(byRow).map(Number).sort(function (a, b) { return a - b; }).forEach(function (r0) {
+        var cols = byRow[r0].sort(function (a, b) { return a.c - b.c; });
+        var inner = cols.map(function (cell) {
+          var ref = colName(cell.c) + (r0 + 1);
+          var idx = si(cell.v);
+          return '<c r="' + ref + '" t="s"><v>' + idx + "</v></c>";
+        }).join("");
+        rowsXml.push('<row r="' + (r0 + 1) + '">' + inner + "</row>");
+      });
+      var dim = "A1:" + colName(d.maxC) + (d.maxR + 1);
+      files.push({
+        name: "xl/worksheets/sheet" + (siIdx + 1) + ".xml",
+        data: enc(
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+          "<dimension ref=\"" + dim + "\"/>" +
+          "<sheetData>" + rowsXml.join("") + "</sheetData></worksheet>"
+        )
+      });
+    });
+
+    // shared strings last (after all si() calls)
+    files.push({
+      name: "xl/sharedStrings.xml",
+      data: enc(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' + shared.length + '" uniqueCount="' + shared.length + '">' +
+        shared.map(function (t) {
+          var space = /^\s|\s$|\n/.test(t) ? ' xml:space="preserve"' : "";
+          return "<si><t" + space + ">" + xmlEscape(t) + "</t></si>";
+        }).join("") +
+        "</sst>"
+      )
+    });
+
+    return files;
+  }
+
+  function openWorkbook(buffer) {
+    var b = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    var filesPromise;
+    if (isCfb(b)) {
+      filesPromise = Promise.resolve().then(function () { return parseXlsToFiles(b); });
+    } else if (isZipBuf(b)) {
+      filesPromise = readZip(b);
+    } else {
+      return Promise.reject(new Error("不是有效的 Excel 檔案（請使用 .xlsx、.xlsm 或 .xls）"));
+    }
+    return filesPromise.then(function (files) {
+      var shared = parseSharedStrings(files);
+      var sheets = listSheets(files).map(function (s) {
+        var f = findFile(files, s.path);
+        var xml = f ? decodeUtf8(f.data) : "";
+        return { name: s.name, path: f ? f.name : s.path, index: s.index, xml: xml, rows: parseSheetXml(xml, shared), found: !!f };
+      });
+      return { files: files, shared: shared, sheets: sheets, fromXls: isCfb(b) };
+    });
   }
 
   // Replace policy: matched rows get exactly the analysed conditions; blank conditions clear Remarks.
@@ -1599,49 +2245,6 @@ footer.note {
     if (!ph) return { action: "cleared", value: "" };
     if (!ex.trim()) return { action: "written", value: ph };
     return { action: "replaced", value: ph };
-  }
-
-  function headerText(s) {
-    return String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
-  }
-
-  // Health / Structure / Form columns, searched in the header area (first 40 rows).
-  function locateConditionColumns(sd, headerRow) {
-    var found = { health: null, structure: null, form: null };
-    function consider(key, col, row, text) {
-      var dist = Math.abs(row - headerRow);
-      if (!found[key] || dist < found[key].dist) found[key] = { col: col, row: row, dist: dist, header: text };
-    }
-    sd.rows.forEach(function (row) {
-      if (row.row > 40) return;
-      Object.keys(row.cells).forEach(function (c) {
-        var text = String(row.cells[c].text || "");
-        var h = headerText(text);
-        if (!h) return;
-        var col = Number(c);
-        if (h.indexOf("health") !== -1) consider("health", col, row.row, text);
-        if (h.indexOf("structur") !== -1) consider("structure", col, row.row, text); // Structure / Structural Condition
-        var f = h.replace(/[\s.:：*]+$/g, "");
-        if (f === "form" || f === "tree form") consider("form", col, row.row, text);
-      });
-    });
-    return found;
-  }
-
-  function isRemovedOnly(conditions) {
-    return String(conditions || "").trim().toLowerCase() === "removed";
-  }
-
-  function openWorkbook(buffer) {
-    return readZip(buffer).then(function (files) {
-      var shared = parseSharedStrings(files);
-      var sheets = listSheets(files).map(function (s) {
-        var f = findFile(files, s.path);
-        var xml = f ? decodeUtf8(f.data) : "";
-        return { name: s.name, path: f ? f.name : s.path, index: s.index, xml: xml, rows: parseSheetXml(xml, shared), found: !!f };
-      });
-      return { files: files, shared: shared, sheets: sheets };
-    });
   }
 
   function setCellInline(cellXmlPrefix, attrs, ref, text) {
@@ -1661,16 +2264,37 @@ footer.note {
 
   function applyRemarks(wb, analysisRows) {
     var target = locateHeaders(wb.sheets);
-    if (!target) throw new Error("找不到同時有「Tree No.」及「Remarks」標題的工作表。");
+    if (!target) throw new Error("找不到有「Tree No.」標題的工作表。");
     var sd = target.sheet;
     var photoMap = Object.create(null);
     analysisRows.forEach(function (r) { photoMap[r.treeNo] = r; });
 
+    var remarksAdded = false;
+    var headerEdits = [];
+    if (target.remarkCol == null) {
+      var nextCol = maxColInRows(sd, target.headerRow) + 1;
+      if (nextCol < 1) nextCol = 1;
+      target.remarkCol = nextCol;
+      remarksAdded = true;
+      var headerRowObj = findHeaderRowObj(sd, target.headerRow);
+      headerEdits.push({ row: headerRowObj, col: nextCol, cell: headerRowObj && headerRowObj.cells[nextCol], value: "Remarks", clear: false, isHeader: true });
+    }
+
     var matched = [];
-    var edits = [];
+    var edits = headerEdits.slice();
     var inventoryIds = Object.create(null);
-    var condCols = locateConditionColumns(sd, target.headerRow);
-    var dashKeys = ["health", "structure", "form"].filter(function (k) { return !!condCols[k]; });
+    var condCols = locateConditionColumns(sd, target.headerRow, target.remarkCol);
+    var dashKeys = ["health", "structure", "form"].filter(function (k) {
+      return !!condCols[k] && condCols[k].col !== target.remarkCol;
+    });
+
+    // Deduplicate edits by row+col (one replacement per cell).
+    var editMap = Object.create(null);
+    function queueEdit(ed) {
+      var key = ed.row.row + ":" + ed.col;
+      editMap[key] = ed;
+    }
+    edits.forEach(queueEdit);
 
     sd.rows.forEach(function (row) {
       if (row.row <= target.headerRow) return;
@@ -1696,28 +2320,38 @@ footer.note {
         dashes: []
       };
       if (!d.same) {
-        edits.push({ row: row, col: target.remarkCol, cell: rc, value: d.value, clear: d.value === "" });
+        queueEdit({ row: row, col: target.remarkCol, cell: rc, value: d.value, clear: d.value === "" });
       }
       if (entry.removed) {
         dashKeys.forEach(function (k) {
           var col = condCols[k].col;
+          if (col === target.remarkCol) return;
           var cell = row.cells[col];
           var before = cell ? cell.text : "";
           entry.dashes.push({ key: k, col: numToCol(col), before: before, after: "-", changed: before.trim() !== "-" });
-          if (before.trim() !== "-") edits.push({ row: row, col: col, cell: cell, value: "-" });
+          if (before.trim() !== "-") queueEdit({ row: row, col: col, cell: cell, value: "-", clear: false });
         });
       }
       matched.push(entry);
     });
 
+    edits = Object.keys(editMap).map(function (k) { return editMap[k]; });
+
     // Build new sheet XML from edits (apply from end to start)
     var replacements = [];
     edits.forEach(function (ed) {
+      if (!ed.row) {
+        // Header row missing as parsed object — skip (should not happen for normal sheets)
+        return;
+      }
       var ref = numToCol(ed.col) + ed.row.row;
       if (ed.cell) {
-        replacements.push({ start: ed.cell.start, end: ed.cell.end, text: ed.clear ? clearCellXml(ed.cell.prefix, ed.cell.attrs, ref) : setCellInline(ed.cell.prefix, ed.cell.attrs, ref, ed.value) });
+        replacements.push({
+          start: ed.cell.start,
+          end: ed.cell.end,
+          text: ed.clear ? clearCellXml(ed.cell.prefix, ed.cell.attrs, ref) : setCellInline(ed.cell.prefix, ed.cell.attrs, ref, ed.value)
+        });
       } else if (!ed.row.selfClosing) {
-        // insert new cell in column order
         var cols = Object.keys(ed.row.cells).map(Number).sort(function (a, b) { return a - b; });
         var next = null, prev = null;
         cols.forEach(function (c) { if (c > ed.col && next == null) next = c; if (c < ed.col) prev = c; });
@@ -1729,19 +2363,22 @@ footer.note {
           var at2 = ed.row.cells[prev].end;
           replacements.push({ start: at2, end: at2, text: newCell });
         } else {
-          // empty row content: insert before </row>
           var closeAt = sd.xml.lastIndexOf("</", ed.row.end);
           replacements.push({ start: closeAt, end: closeAt, text: newCell });
         }
       } else {
-        // self-closing row <row .../> : expand it
         var rowXml = sd.xml.slice(ed.row.start, ed.row.end);
         var opened = rowXml.replace(/\/>$/, ">");
         var nc = '<c r="' + ref + '" t="inlineStr"><is><t>' + xmlEscape(ed.value) + "</t></is></c>";
         replacements.push({ start: ed.row.start, end: ed.row.end, text: opened + nc + "</row>" });
       }
     });
-    replacements.sort(function (a, b) { return b.start - a.start; });
+    // Stable sort: by start desc; for equal start (insertions), keep later-queued after by using original index
+    replacements.forEach(function (rp, i) { rp._i = i; });
+    replacements.sort(function (a, b) {
+      if (b.start !== a.start) return b.start - a.start;
+      return b._i - a._i;
+    });
     var xml = sd.xml;
     replacements.forEach(function (rp) {
       xml = xml.slice(0, rp.start) + rp.text + xml.slice(rp.end);
@@ -1750,7 +2387,7 @@ footer.note {
     var unmatched = analysisRows.filter(function (r) { return !inventoryIds[r.treeNo]; }).map(function (r) {
       return { treeNo: r.treeNo, conditions: r.conditions };
     });
-    var counts = { matched: matched.length, written: 0, replaced: 0, cleared: 0, unchanged: 0, removedDashed: 0, dashCellsChanged: 0 };
+    var counts = { matched: matched.length, written: 0, replaced: 0, cleared: 0, unchanged: 0, removedDashed: 0, dashCellsChanged: 0, remarksAdded: remarksAdded ? 1 : 0 };
     matched.forEach(function (m) {
       counts[m.action] = (counts[m.action] || 0) + 1;
       if (m.removed) counts.removedDashed += 1;
@@ -1763,6 +2400,7 @@ footer.note {
       headerRow: target.headerRow,
       treeCol: numToCol(target.treeCol),
       remarkCol: numToCol(target.remarkCol),
+      remarksAdded: remarksAdded,
       conditionColumns: {
         health: condCols.health ? numToCol(condCols.health.col) : "",
         structure: condCols.structure ? numToCol(condCols.structure.col) : "",
@@ -1788,11 +2426,11 @@ footer.note {
 
   function remarksOutputName(originalName) {
     var base = String(originalName || "tree_inventory.xlsx").replace(/^.*[\/\\]/, "");
-    base = base.replace(/\.(xlsx|xlsm)$/i, "");
+    base = base.replace(/\.(xlsx|xlsm|xls)$/i, "");
     return sanitizeFilename(base + "_remarks") + ".xlsx";
   }
 
-  root.TreeSchedule = {
+    root.TreeSchedule = {
     parseText: parseText,
     parseFilename: parseFilename,
     extractFromLine: extractFromLine,
@@ -1811,7 +2449,6 @@ footer.note {
     FILE_RE: FILE_RE
   };
 })(typeof window !== "undefined" ? window : globalThis);
-
   </script>
   <script>
 (function () {
@@ -2026,7 +2663,7 @@ footer.note {
     $("rm-result").hidden = false;
     const c = ap.counts;
     const cc = ap.conditionColumns || {};
-    $("rm-target").textContent = "檔案：" + rm.name + "　工作表：" + ap.sheetName + "　標題列：第 " + ap.headerRow + " 列　Tree No. 欄：" + ap.treeCol + "　Remarks 欄：" + ap.remarkCol +
+    $("rm-target").textContent = "檔案：" + rm.name + "　工作表：" + ap.sheetName + "　標題列：第 " + ap.headerRow + " 列　Tree No. 欄：" + ap.treeCol + "　Remarks 欄：" + ap.remarkCol + (ap.remarksAdded ? "（新加）" : "") +
       "　Health 欄：" + (cc.health || "無") + "　Structure 欄：" + (cc.structure || "無") + "　Form 欄：" + (cc.form || "無");
     $("rm-matched").textContent = String(c.matched);
     $("rm-written").textContent = String((c.written || 0) + (c.replaced || 0) + (c.cleared || 0));
@@ -2068,7 +2705,8 @@ footer.note {
       rm.applied = T.applyRemarks(rm.workbook, state.result.rows);
       renderRemarks();
       const c = rm.applied.counts;
-      rmStatus("已分析「" + rm.name + "」：配對 " + c.matched + " 棵；Remarks 寫入 " + (c.written || 0) + " 棵、取代 " + (c.replaced || 0) + " 棵、清除 " + (c.cleared || 0) + " 棵、不變 " + (c.unchanged || 0) + " 棵；Removed 樹 " + (c.removedDashed || 0) + " 棵會將 Health / Structure / Form 設為「-」。按「下載已寫入 Remarks 的 Excel」儲存。");
+      var addedNote = rm.applied.remarksAdded ? "（已新增 Remarks 欄 " + rm.applied.remarkCol + "）" : "";
+      rmStatus("已分析「" + rm.name + "」" + addedNote + "：配對 " + c.matched + " 棵；Remarks 寫入 " + (c.written || 0) + " 棵、取代 " + (c.replaced || 0) + " 棵、清除 " + (c.cleared || 0) + " 棵、不變 " + (c.unchanged || 0) + " 棵；Removed 樹 " + (c.removedDashed || 0) + " 棵會將 Health / Structure / Form 設為「-」。按「下載已寫入 Remarks 的 Excel」儲存。");
     } catch (e) {
       rm.applied = null;
       $("rm-result").hidden = true;
@@ -2078,8 +2716,8 @@ footer.note {
 
   async function loadWorkbookFile(file) {
     if (!file) return;
-    if (!/\.xlsx$/i.test(file.name || "")) {
-      rmStatus("請選擇 .xlsx 格式的 Excel 檔案（.xls 請先另存為 .xlsx）。", true);
+    if (!/\.(xlsx|xlsm|xls)$/i.test(file.name || "")) {
+      rmStatus("請選擇 Excel 檔案（.xlsx、.xlsm 或 .xls）。", true);
       return;
     }
     rmStatus("正在讀取「" + file.name + "」…");
@@ -2116,7 +2754,8 @@ footer.note {
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
   }
 
-  function isXlsx(file) { return /\.xlsx$/i.test((file && file.name) || ""); }
+  function isExcelWorkbook(file) { return /\.(xlsx|xlsm|xls)$/i.test((file && file.name) || ""); }
+  function isXlsx(file) { return isExcelWorkbook(file); }
 
   function bindRemarks() {
     $("pick-xlsx-btn").addEventListener("click", function () { $("xlsx-input").click(); });
