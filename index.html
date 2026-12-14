@@ -530,8 +530,11 @@ footer.note {
   <script id="engine">
 /* Tree photo path list → schedule. Exposed as TreeSchedule for tests. */
 (function (root) {
-  const FILE_RE = /^T(\d+)([A-Za-z])?(?:\s+\((\d+)\))?(_(.*))?(\.[A-Za-z0-9]+)$/i;
-  const FILE_FIND_RE = /T\d+[A-Za-z]?(?:\s+\(\d+\))?(?:_[^/\\:*?"<>|\r\n]+)?\.[A-Za-z0-9]+/gi;
+  // T-style: T1, T117a, T003 (1), T9_Dead branch.JPG
+  // Prefixed inventory IDs: SQ-001, TQ-014, EQ-001, QC-201A (hyphen required; keeps prefix)
+  const FILE_RE = /^(?:T(\d+)|([A-Za-z]{2,})-0*(\d+))([A-Za-z])?(?:\s+\((\d+)\))?(_(.*))?(\.[A-Za-z0-9]+)$/i;
+  const FILE_FIND_RE = /(?:T\d+[A-Za-z]?|[A-Za-z]{2,}-\d+[A-Za-z]?)(?:\s+\(\d+\))?(?:_[^/\\:*?"<>|\r\n]+)?\.[A-Za-z0-9]+/gi;
+  const CAMERA_PREFIX_RE = /^(?:IMG|DSC|DCIM|PICT?|PHOTO|P|MOV|VID|MVI|DSCN|SAM|JPEG)$/i;
   const TRAILING_INDEX_RE = /\s+\(\d+\)$/;
   // Photo labels that are not conditions: whole view / wholeview / crown / tag / trunk base (exact only).
   const NON_CONDITION_RE = /^(?:whole[\s_-]*view|crown|tag|trunk\s+base)$/i;
@@ -553,16 +556,25 @@ footer.note {
     if (!name) return null;
     const m = String(name).trim().match(FILE_RE);
     if (!m) return null;
-    const num = parseInt(m[1], 10);
-    const letter = m[2] ? m[2].toLowerCase() : "";
-    const treeNo = "T" + m[1].replace(/^0+(?=\d)/, "") + letter;
-    // Keep numeric portion as parsed integer; display is T + original digits without leading zeros? 
-    // Examples are T1, T117a — input doesn't have leading zeros. Use decimal number string.
-    const displayNo = "T" + String(num) + letter;
+    var prefix = "";
+    var num;
+    var letter = m[4] ? m[4].toLowerCase() : "";
+    if (m[1] != null) {
+      prefix = "T";
+      num = parseInt(m[1], 10);
+    } else {
+      prefix = String(m[2] || "").toUpperCase();
+      if (CAMERA_PREFIX_RE.test(prefix)) return null;
+      num = parseInt(m[3], 10);
+    }
+    if (!Number.isFinite(num)) return null;
+    var displayNo = prefix === "T"
+      ? ("T" + String(num) + letter)
+      : (prefix + "-" + String(num) + letter);
     let remark = null;
     let remarkIgnored = false;
-    if (m[4]) {
-      const raw = (m[5] || "").replace(TRAILING_INDEX_RE, "");
+    if (m[6]) {
+      const raw = (m[7] || "").replace(TRAILING_INDEX_RE, "");
       if (NON_CONDITION_RE.test(raw)) {
         remarkIgnored = true;
         remark = null;
@@ -572,11 +584,12 @@ footer.note {
     }
     return {
       treeNo: displayNo,
+      prefix: prefix,
       num: num,
       letter: letter,
       remark: remark,
       remarkIgnored: remarkIgnored,
-      ext: m[6]
+      ext: m[8]
     };
   }
 
@@ -751,6 +764,7 @@ footer.note {
       if (!rec) {
         rec = {
           treeNo: p.treeNo,
+          prefix: p.prefix || "T",
           num: p.num,
           letter: p.letter,
           remarks: [],
@@ -768,6 +782,9 @@ footer.note {
     });
 
     const rows = order.map(function (id) { return trees[id]; }).sort(function (a, b) {
+      var pa = a.prefix || "T";
+      var pb = b.prefix || "T";
+      if (pa !== pb) return pa < pb ? -1 : 1;
       return a.num - b.num || (a.letter < b.letter ? -1 : a.letter > b.letter ? 1 : 0);
     }).map(function (rec) {
       const conditions = formatConditions(rec.remarks, rec.remarkCounts);
@@ -1540,13 +1557,25 @@ footer.note {
     return h.indexOf("remark") === 0 || h.indexOf("備註") === 0;
   }
 
-  // Accept site prefixes glued to T inside Tree No. values (CPT001, TG-T0001, PN-T001, BE-T0004).
-  // Reject bare noise such as STREET1 only when the match would use a mid-word T with trailing digits
-  // that are not a clear tree-number pattern; alphanumeric site codes before T are allowed.
+  // T-style Tree No. values: T1, T003, T117a, TG-T0001, PN-T001, BE-T0004, CPT001 → T1 / T117a.
+  // Prefixed inventory IDs (hyphenated, prefix kept): SQ-001, TQ-014, EQ-001, QC-101, QC-201A
+  // → SQ-1, TQ-14, EQ-1, QC-101, QC-201a. Do NOT map T1 onto SQ-001 by number alone.
   function normaliseTreeId(value) {
     var s = String(value == null ? "" : value).trim();
     if (!s) return null;
-    var m = s.match(/^(.*?)[Tt]\s*0*(\d+)\s*([A-Za-z])?$/);
+    // 1) Prefixed form PREFIX-NUMBER(+letter). Require hyphen. Reject camera names.
+    var pref = s.match(/^([A-Za-z]{2,})-0*(\d+)([A-Za-z])?$/);
+    if (pref) {
+      var pfx = pref[1].toUpperCase();
+      if (CAMERA_PREFIX_RE.test(pfx)) return null;
+      // Bare T-001 / t-12a → same identity as T1 / T12a (not a separate "T-" series).
+      if (pfx === "T") {
+        return "T" + String(parseInt(pref[2], 10)) + (pref[3] ? pref[3].toLowerCase() : "");
+      }
+      return pfx + "-" + String(parseInt(pref[2], 10)) + (pref[3] ? pref[3].toLowerCase() : "");
+    }
+    // 2) Existing T-style (optional site code before T).
+    var m = s.match(/^(.*?)[Tt](?:\s*|-)?0*(\d+)\s*([A-Za-z])?$/);
     if (!m) return null;
     var prefix = m[1];
     if (prefix) {
@@ -1619,6 +1648,34 @@ footer.note {
 
   function headerText(s) {
     return String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  }
+
+  function isExtNoHeader(s) {
+    var h = normHeader(s);
+    return h === "ext no" || h === "ext. no" || h === "existing no" || h === "old no" ||
+      h === "former no" || h === "previous no" || h === "舊編號" || h === "原編號";
+  }
+  function isNewNoHeader(s) {
+    var h = normHeader(s);
+    return h === "new no" || h === "new. no" || h === "新編號";
+  }
+
+  // When Tree No. splits into New No. / Ext. No. subheaders, return the Ext. No. column.
+  function locateExtCol(sd, headerRow, treeCol) {
+    var lo = Math.max(1, headerRow - 1);
+    var hi = headerRow + 2;
+    var found = null;
+    sd.rows.forEach(function (row) {
+      if (row.row < lo || row.row > hi) return;
+      Object.keys(row.cells).forEach(function (c) {
+        var col = Number(c);
+        var text = row.cells[c].text;
+        if (!isExtNoHeader(text)) return;
+        var dist = Math.abs(row.row - headerRow) * 10 + Math.abs(col - treeCol);
+        if (!found || dist < found.dist) found = { col: col, dist: dist, row: row.row };
+      });
+    });
+    return found ? found.col : null;
   }
 
   // Health / Structure / Form only from header-band cells — never from data remarks.
@@ -2289,6 +2346,9 @@ footer.note {
     var matched = [];
     var edits = headerEdits.slice();
     var inventoryIds = Object.create(null);
+    var usedPhotos = Object.create(null);
+    var matchedRows = Object.create(null);
+    var extCol = locateExtCol(sd, target.headerRow, target.treeCol);
     var condCols = locateConditionColumns(sd, target.headerRow, target.remarkCol, target.treeCol);
     var dashKeys = ["health", "structure", "form"].filter(function (k) {
       return !!condCols[k] && condCols[k].col !== target.remarkCol;
@@ -2304,19 +2364,53 @@ footer.note {
 
     sd.rows.forEach(function (row) {
       if (row.row <= target.headerRow) return;
+      if (matchedRows[row.row]) return;
       var tc = row.cells[target.treeCol];
-      if (!tc) return;
-      var id = normaliseTreeId(tc.text);
-      if (!id) return;
-      inventoryIds[id] = true;
-      var photo = photoMap[id];
+      var newText = tc ? String(tc.text || "").trim() : "";
+      // Skip subheader rows such as "New No."
+      if (isNewNoHeader(newText) || isExtNoHeader(newText) || isTreeHeader(newText)) return;
+      var newId = newText ? normaliseTreeId(newText) : null;
+      var extText = "";
+      var extId = null;
+      if (extCol != null) {
+        var ec = row.cells[extCol];
+        extText = ec ? String(ec.text || "").trim() : "";
+        if (extText && extText !== "-" && !isExtNoHeader(extText) && !isNewNoHeader(extText)) {
+          extId = normaliseTreeId(extText);
+        }
+      }
+      if (newId) inventoryIds[newId] = true;
+      if (extId) inventoryIds[extId] = true;
+      if (!newId && !extId) return;
+
+      // Prefer New No. photo match; else Ext. No. Do not reuse a photo or a row.
+      var photo = null;
+      var matchedBy = null;
+      var matchedId = null;
+      var inventoryId = newText || extText;
+      if (newId && photoMap[newId] && !usedPhotos[newId]) {
+        photo = photoMap[newId];
+        matchedBy = "new";
+        matchedId = newId;
+      } else if (extId && photoMap[extId] && !usedPhotos[extId]) {
+        photo = photoMap[extId];
+        matchedBy = "ext";
+        matchedId = extId;
+        inventoryId = extText || newText;
+      }
       if (!photo) return;
+
+      usedPhotos[matchedId] = true;
+      matchedRows[row.row] = true;
       var rc = row.cells[target.remarkCol];
       var existing = rc ? rc.text : "";
       var d = decideRemark(existing, photo.conditions);
       var entry = {
-        treeNo: id,
-        inventoryId: tc.text,
+        treeNo: matchedId,
+        inventoryId: inventoryId,
+        matchBy: matchedBy,
+        newNo: newText || "",
+        extNo: extText || "",
         row: row.row,
         existing: existing,
         photo: photo.conditions,
@@ -2390,7 +2484,7 @@ footer.note {
       xml = xml.slice(0, rp.start) + rp.text + xml.slice(rp.end);
     });
 
-    var unmatched = analysisRows.filter(function (r) { return !inventoryIds[r.treeNo]; }).map(function (r) {
+    var unmatched = analysisRows.filter(function (r) { return !usedPhotos[r.treeNo]; }).map(function (r) {
       return { treeNo: r.treeNo, conditions: r.conditions };
     });
     var counts = { matched: matched.length, written: 0, replaced: 0, cleared: 0, unchanged: 0, removedDashed: 0, dashCellsChanged: 0, remarksAdded: remarksAdded ? 1 : 0 };
@@ -2405,6 +2499,7 @@ footer.note {
       sheetPath: sd.path,
       headerRow: target.headerRow,
       treeCol: numToCol(target.treeCol),
+      extCol: extCol != null ? numToCol(extCol) : "",
       remarkCol: numToCol(target.remarkCol),
       remarksAdded: remarksAdded,
       conditionColumns: {
