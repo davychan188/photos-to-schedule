@@ -1,0 +1,2245 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
+  <title>相片轉日程</title>
+  <style>
+:root {
+  --bg: #f1eee6;
+  --bg-2: #e7efe6;
+  --ink: #1b241c;
+  --muted: #5a675c;
+  --card: #fffdf8;
+  --card-2: #f7f4ec;
+  --line: #ddd6c8;
+  --line-strong: #c9c0ae;
+  --green: #1c4a38;
+  --green-2: #2a6b4e;
+  --green-3: #e6f2eb;
+  --gold: #b9893a;
+  --gold-soft: #f7eedc;
+  --removed-bg: #fde8e4;
+  --removed-ink: #8f2d24;
+  --dup-bg: #fbeeca;
+  --dup-ink: #7a5308;
+  --dead-bg: #ece4f7;
+  --dead-ink: #543678;
+  --shadow: 0 10px 30px rgba(27, 36, 28, 0.08);
+  --radius: 18px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Hiragino Sans CNS", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 500px at 10% -10%, #dfe9dd 0%, transparent 55%),
+    radial-gradient(800px 400px at 100% 0%, #efe4c8 0%, transparent 50%),
+    var(--bg);
+  min-height: 100dvh;
+  line-height: 1.45;
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.wrap {
+  width: min(1120px, calc(100% - 28px));
+  margin: 0 auto;
+  padding: calc(22px + var(--safe-top)) 0 calc(40px + var(--safe-bottom));
+}
+header.hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+.brand {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.mark {
+  width: 48px; height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #2d6b4e, #16382b);
+  color: #f7f3ea;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 8px 18px rgba(22, 56, 43, 0.25);
+  flex: 0 0 auto;
+}
+.mark span { font-size: 18px; }
+h1 {
+  margin: 0 0 4px;
+  font-size: clamp(1.45rem, 4.2vw, 2rem);
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+.lede { margin: 0; color: var(--muted); max-width: 40rem; }
+.hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.load-card { padding: 18px; margin-bottom: 18px; }
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.tab, .btn, .chip {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 10px 16px;
+  background: var(--card-2);
+  color: var(--ink);
+  transition: background .15s, border-color .15s, transform .15s, color .15s;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.tab[aria-selected="true"] {
+  background: var(--green);
+  color: #f8f6f0;
+}
+.tab:not([aria-selected="true"]):hover, .btn.ghost:hover, .chip:hover { background: #efebe1; }
+.btn-primary {
+  background: var(--green);
+  color: #f8f6f0;
+  font-weight: 650;
+  padding: 12px 20px;
+}
+.btn-primary:hover { background: var(--green-2); }
+.btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+.btn-gold {
+  background: #2a2418;
+  color: #f8f0dc;
+  font-weight: 650;
+}
+.btn-gold:hover { background: #3b3221; }
+.btn-gold:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost { background: var(--card-2); border-color: var(--line); }
+.btn:focus-visible, .tab:focus-visible, .chip:focus-visible, .search input:focus-visible, textarea:focus-visible {
+  outline: 3px solid #8dbea4;
+  outline-offset: 2px;
+}
+.panel[hidden] { display: none !important; }
+textarea {
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 14px;
+  background: #fff;
+  line-height: 1.4;
+  font-size: 16px;
+}
+.drop {
+  min-height: 220px;
+  border: 2px dashed var(--line-strong);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff, var(--card-2));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 16px;
+  gap: 8px;
+}
+.drop.dragover {
+  border-color: var(--green-2);
+  background: var(--green-3);
+}
+.drop p { margin: 0; color: var(--muted); }
+.drop strong { color: var(--ink); font-size: 1.05rem; }
+.file-input { display: none; }
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+}
+.hint { color: var(--muted); font-size: 0.92rem; }
+.sample-note {
+  background: var(--gold-soft);
+  border: 1px solid #ead7ab;
+  border-radius: 14px;
+  padding: 16px 18px;
+  color: #4a3a16;
+}
+.sample-note p { margin: 0 0 12px; }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.stat {
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  min-height: 84px;
+}
+.stat b {
+  display: block;
+  font-size: 1.55rem;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin-bottom: 4px;
+}
+.stat span { color: var(--muted); font-size: 0.86rem; }
+.stat.warn { background: var(--removed-bg); border-color: #f0c7c1; }
+.stat.warn span, .stat.warn b { color: var(--removed-ink); }
+.stat.soft { background: var(--green-3); border-color: #cfe0d5; }
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip[aria-pressed="true"] {
+  background: var(--green);
+  color: #f8f6f0;
+}
+.chip.flag-removed[aria-pressed="true"] { background: var(--removed-ink); }
+.chip.flag-duplicate[aria-pressed="true"] { background: var(--dup-ink); }
+.chip.flag-dead[aria-pressed="true"] { background: var(--dead-ink); }
+.search { position: relative; flex: 1 1 220px; min-width: min(100%, 220px); }
+.search input {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  padding: 10px 14px 10px 40px;
+  background: #fff;
+}
+.search svg {
+  position: absolute;
+  left: 14px; top: 50%;
+  transform: translateY(-50%);
+  opacity: .55;
+}
+.table-wrap { overflow: auto; -webkit-overflow-scrolling: touch; max-height: 70dvh; }
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 680px;
+}
+th, td {
+  text-align: left;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: #f4f1e9;
+  z-index: 1;
+  font-weight: 650;
+  font-size: 0.86rem;
+  letter-spacing: 0.02em;
+  color: #3f4a40;
+}
+td.tree {
+  font-weight: 700;
+  white-space: nowrap;
+  position: sticky;
+  left: 0;
+  background: var(--card);
+  z-index: 0;
+}
+td.count { text-align: right; font-variant-numeric: tabular-nums; width: 5.5rem; }
+td.files, td.cond { white-space: pre-wrap; word-break: break-word; }
+th.count { text-align: right; }
+tbody tr.flag-removed td, tbody tr.flag-removed td.tree { background: var(--removed-bg); }
+tbody tr.flag-duplicate td, tbody tr.flag-duplicate td.tree { background: var(--dup-bg); }
+tbody tr.flag-dead td, tbody tr.flag-dead td.tree { background: var(--dead-bg); }
+tbody tr:hover td { filter: brightness(0.985); }
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+.flag-removed .badge { background: #8f2d24; color: #fff; }
+.flag-duplicate .badge { background: #7a5308; color: #fff; }
+.flag-dead .badge { background: #543678; color: #fff; }
+.empty, .status-line {
+  padding: 22px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+.unparsed {
+  margin-top: 18px;
+  padding: 16px 18px;
+}
+.unparsed h2 { margin: 0 0 10px; font-size: 1.05rem; }
+.unparsed ol { margin: 0; padding-left: 1.3rem; }
+.unparsed li {
+  margin: 0 0 8px;
+  word-break: break-all;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+}
+footer.note {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.remarks-card { margin-top: 18px; padding: 18px; }
+.remarks-card h2 { margin: 0 0 6px; font-size: 1.1rem; }
+.remarks-card .drop { min-height: 150px; margin-top: 12px; }
+.rm-status { margin: 12px 0 0; }
+.rm-status.error { color: var(--removed-ink); font-weight: 600; }
+.rm-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.rm-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+.rm-summary .stat { box-shadow: none; min-height: 72px; }
+.table-wrap.short { max-height: 46dvh; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.8rem; font-weight: 650; white-space: nowrap; }
+.tag-written { background: #dff1e5; color: #1c5a38; }
+.tag-appended { background: #e2ecfb; color: #234b86; }
+.tag-unchanged { background: #ece9e1; color: #4c554d; }
+.tag-blank { background: #f4f1ea; color: #7a8278; }
+.rm-unmatched { margin-top: 16px; }
+.rm-unmatched h3 { margin: 0 0 6px; font-size: 1rem; }
+.rm-unmatched ul { margin: 6px 0 0; padding-left: 1.2rem; }
+.rm-unmatched li { margin-bottom: 4px; }
+@media (max-width: 640px) { .rm-summary { grid-template-columns: repeat(2, 1fr); } .remarks-card { padding: 14px 12px; } }
+
+@media (max-width: 640px) {
+  .wrap { width: calc(100% - 16px); }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .stat:nth-child(1), .stat:nth-child(2) { grid-column: span 1; }
+  header.hero { margin-bottom: 16px; }
+  .load-card, .toolbar { padding: 14px 12px; }
+  h1 { font-size: 1.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"><span>T</span></div>
+        <div>
+          <h1>相片轉日程</h1>
+          <p class="lede">把樹木相片路徑清單整理成日程表，合併同一棵樹的狀況說明，並匯出 Excel。可離線使用，適合 iPad。</p>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button type="button" class="btn btn-gold" id="export-btn" disabled>匯出 Excel</button>
+      </div>
+    </header>
+
+    <section class="card load-card" aria-labelledby="load-title">
+      <h2 id="load-title" class="sr-only">載入資料</h2>
+      <div class="tabs" role="tablist" aria-label="載入方式">
+        <button type="button" class="tab" role="tab" data-tab="paste" aria-selected="true" aria-controls="panel-paste">貼上路徑清單</button>
+        <button type="button" class="tab" role="tab" data-tab="file" aria-selected="false" aria-controls="panel-file">選擇或放下檔案</button>
+        <button type="button" class="tab" role="tab" data-tab="sample" aria-selected="false" aria-controls="panel-sample">載入範例資料</button>
+      </div>
+
+      <div class="panel" id="panel-paste" role="tabpanel">
+        <label class="sr-only" for="path-input">路徑清單</label>
+        <textarea id="path-input" placeholder="在此貼上相片路徑或檔名，一行一張，例如：&#10;R:\…\named\T3.JPG&#10;R:\…\named\T3_Wound on trunk (1).JPG" spellcheck="false" autocapitalize="off"></textarea>
+        <div class="row-actions">
+          <button type="button" class="btn btn-primary" id="analyze-btn">開始分析</button>
+          <button type="button" class="btn ghost" id="clear-btn">清除</button>
+          <span class="hint">支援加引號或不加引號的路徑、正斜線或反斜線，以及空白行。</span>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-file" role="tabpanel" hidden>
+        <div class="drop" id="drop-zone">
+          <strong>把 .txt 路徑清單放下這裡</strong>
+          <p>或從「檔案」選擇文字檔。亦可放下多張相片，只會讀取檔名。</p>
+          <div class="row-actions" style="margin-top:16px;justify-content:center;">
+            <button type="button" class="btn btn-primary" id="pick-file-btn">選擇檔案</button>
+          </div>
+          <input id="file-input" class="file-input" type="file" accept=".txt,.csv,.log,text/plain,image/*" multiple>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-sample" role="tabpanel" hidden>
+        <div class="sample-note">
+          <p>已內建愉景灣 4 Peninsula 相片清單範例（654 張）。按一下即可預覽日程並匯出 Excel，無需先準備檔案。</p>
+          <button type="button" class="btn btn-primary" id="sample-go">載入範例並分析</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="empty" id="empty-state">尚未載入資料。請貼上路徑、選擇檔案，或載入內建範例。</p>
+
+    <div id="results" hidden>
+      <section class="stats" aria-label="分析摘要">
+        <div class="stat"><b id="stat-photos">0</b><span>相片</span></div>
+        <div class="stat"><b id="stat-trees">0</b><span>樹木</span></div>
+        <div class="stat soft"><b id="stat-cond">0</b><span>有狀況</span></div>
+        <div class="stat warn"><b id="stat-removed">0</b><span>Removed</span></div>
+        <div class="stat"><b id="stat-dup">0</b><span>Duplicate</span></div>
+        <div class="stat" id="stat-unparsed-wrap"><b id="stat-unparsed">0</b><span>未能分析</span></div>
+      </section>
+
+      <section class="card" aria-labelledby="table-title">
+        <div class="toolbar">
+          <div>
+            <h2 id="table-title" style="margin:0 0 8px;font-size:1.05rem;">日程表</h2>
+            <div class="filters" role="group" aria-label="篩選">
+              <button type="button" class="chip" data-filter="all" aria-pressed="true">全部</button>
+              <button type="button" class="chip" data-filter="has" aria-pressed="false">有狀況</button>
+              <button type="button" class="chip" data-filter="none" aria-pressed="false">無狀況</button>
+              <button type="button" class="chip flag-removed" data-filter="removed" aria-pressed="false">Removed</button>
+              <button type="button" class="chip flag-duplicate" data-filter="duplicate" aria-pressed="false">Duplicate</button>
+              <button type="button" class="chip flag-dead" data-filter="dead" aria-pressed="false">Dead tree</button>
+            </div>
+          </div>
+          <div class="search">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.6"/><path d="M11 11.5L14 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <label class="sr-only" for="search-input">搜尋樹號或狀況</label>
+            <input id="search-input" type="search" placeholder="搜尋樹號、狀況或檔名" enterkeyhint="search">
+          </div>
+        </div>
+        <p class="hint" id="visible-count" style="margin:10px 14px 0;"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tree No.</th>
+                <th>Conditions</th>
+                <th class="count">Photo Count</th>
+                <th>Photo Files</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="table-empty" hidden>沒有符合篩選的樹木。</p>
+      </section>
+
+      <section class="card unparsed" id="unparsed" hidden>
+        <h2>未能分析的列</h2>
+        <p class="hint">以下列無法辨認為樹木相片檔名，沒有列入日程表。</p>
+        <ol id="unparsed-list"></ol>
+      </section>
+
+
+      <section class="card remarks-card" id="remarks-card" aria-labelledby="remarks-title">
+        <h2 id="remarks-title">寫入現有 Excel 的 Remarks</h2>
+        <p class="hint" style="margin:0;">選擇或放下現有的樹木清單 .xlsx，工具會按樹號（例如 T003 = T3）把上面分析出的 Conditions 寫入 Remarks 欄，並刪除該列原有的 Remarks 文字（直接取代，不會附加）。如相片沒有狀況（只有概覽或 Whole view、Crown、Tag、Trunk base 等相片），該列 Remarks 會被清空。相片中沒有的樹號不會改動。Conditions 為 Removed 的樹，Health、Structure、Form（如有）會改為「-」。格式、其他欄、其他工作表及註解都會保留。</p>
+        <div class="drop" id="xlsx-drop">
+          <strong>把樹木清單 .xlsx 放下這裡</strong>
+          <p>或從「檔案」選擇 Excel 檔案。</p>
+          <div class="row-actions" style="margin-top:12px;justify-content:center;">
+            <button type="button" class="btn btn-primary" id="pick-xlsx-btn">選擇 Excel 樹木清單</button>
+          </div>
+          <input id="xlsx-input" class="file-input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </div>
+        <p class="rm-status hint" id="rm-status" role="status">尚未選擇 Excel 檔案。</p>
+        <div id="rm-result" hidden>
+          <p class="hint" id="rm-target"></p>
+          <div class="rm-summary">
+            <div class="stat soft"><b id="rm-matched">0</b><span>配對到的樹</span></div>
+            <div class="stat"><b id="rm-written">0</b><span>Remarks 有更改</span></div>
+            <div class="stat"><b id="rm-unchanged">0</b><span>不需更改</span></div>
+            <div class="stat"><b id="rm-unmatched">0</b><span>相片樹號未配對</span></div>
+          </div>
+          <div class="rm-actions">
+            <button type="button" class="btn btn-gold" id="rm-download-btn">下載已寫入 Remarks 的 Excel</button>
+            <span class="hint" id="rm-filename"></span>
+          </div>
+          <h3 style="margin:18px 0 0;font-size:1rem;">配對預覽</h3>
+          <div class="filters" id="rm-filters" role="group" aria-label="Remarks 預覽篩選" style="margin-top:8px;">
+            <button type="button" class="chip" data-rmfilter="changed" aria-pressed="true">有更改</button>
+            <button type="button" class="chip" data-rmfilter="all" aria-pressed="false">全部配對</button>
+          </div>
+          <div class="table-wrap short">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tree No.</th>
+                  <th>清單樹號</th>
+                  <th>原有 Remarks</th>
+                  <th>相片 Conditions</th>
+                  <th>寫入後 Remarks</th>
+                  <th>Removed：Health / Structure / Form</th>
+                  <th>狀態</th>
+                </tr>
+              </thead>
+              <tbody id="rm-body"></tbody>
+            </table>
+          </div>
+          <p class="empty" id="rm-empty" hidden>沒有需要更改的列。所有配對列的 Remarks 已與相片狀況一致。</p>
+          <div class="rm-unmatched">
+            <h3>相片中未能配對到清單的樹號</h3>
+            <ul id="rm-unmatched-list"></ul>
+            <p class="hint" id="rm-unmatched-blank"></p>
+          </div>
+        </div>
+      </section>
+
+      <p class="note" id="site-line"></p>
+    </div>
+
+    <footer class="note">
+      狀況文字會保留檔名原有的英文寫法；同一說明如有多於一張相片，會把主要名詞改為眾數（例如 Dead branch (1)(2) → Dead branches）。不同狀況以逗號分隔。檔名為 Whole view、Wholeview、Crown、Tag 或 Trunk base（只限 Trunk base）的相片會計入相片數目，但不會列入狀況；Small crown size、Asymmetric crown 等仍屬狀況。同一棵樹的 T148 (1)、(2) 會合併；T117 與 T117a、T117b 則分開計算。
+    </footer>
+  </div>
+
+  <button type="button" class="sr-only" id="load-sample-btn" tabindex="-1">載入範例資料</button>
+
+  <script type="application/json" id="sample-data">["\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T1.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T1_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T2.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T3.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T3_Wound on trunk (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T3_Wound on trunk (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T3_Wound on trunk (3).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T4.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T4_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T5.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T6.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T6_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T7.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T7_Topped.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T8.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T8_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T9.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T9_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T9_Large area of exposed dead wood on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T9_Leader of trunk was removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T10.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T11_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T12_Duplicate.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T13.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T13_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T14.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T14_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T14_Dead branch (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T14_Dead branch (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T15.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T16.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T16_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T17.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T17_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T18_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T19_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T20.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T20_Girdling roots.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T21.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T21_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T21_Dead branches.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T21_Restricted root growth.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T22.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T23.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T24.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T25.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T25_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T26.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T27.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T27_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T28.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T28_Minor dead branch (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T28_Minor dead branch (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T29.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T29_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T30.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T30_Minor dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T30_wounds on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T31.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T32.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T32_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T33.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T34.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T35.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T36.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T37.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T38.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T39.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T40.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T41.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T42.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T42_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T42_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T43.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T44.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T45.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T46.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T47.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T48.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T49.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T50.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T51.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T52.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T53.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T54.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T54_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T55.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T56.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T57.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T58.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T59.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T60.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T61.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T62_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T63.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T64.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T65.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T66_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T67.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T67_Abnormal bark crack on trunk (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T67_Abnormal bark crack on trunk (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T67_leader was removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T68.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T68_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T69.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T70.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T71.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T72.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T73.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T74.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T75.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T75_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T76.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T76_Dead branch (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T76_Dead branch (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T77.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T77_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T78_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T79.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T80.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T81.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T82.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T82_Dead branch (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T82_Dead branch (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T83.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T83_Broken branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T83_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T84.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T85.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T86.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T87.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T88.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T89.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T90.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T91.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T92.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T93.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T94.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T95.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T96.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T97.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T98.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T99.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T100.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T101.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T102.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T103.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T104.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T105.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T106.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T106_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T107.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T108.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T109.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T110.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T111.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T111_Co-dominant trunks.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T111_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T112.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T112_Abnormal bark crack on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T112_Leaning.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T113.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T114.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T114_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T115.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T116.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T116_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T117.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T117_Leaning (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T117_Leaning (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T117a.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T117b.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T118.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T119_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T120.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T120_Leaning.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T120_Wound on trunk (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T120_Wound on trunk (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T121.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T121_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T122.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T122_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T123.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T123_Abnormal bark crack on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T123_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T124.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T125.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T125_Leaning.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T125_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T126_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T127_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T128.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T129_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T130_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T131_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T132.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T133.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T134.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T135.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T136.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T137.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T138.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T138_Pruning wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T139.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T140.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T140_Exposed wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T140_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T141_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T142_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T143_Removed (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T143_Removed (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T143a.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T143b.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T144.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T144_Broken branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T144_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T145.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T145_Bulge.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T145_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T146.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T146_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T147.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T148 (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T148 (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T149_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T150.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T151.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T152.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T152_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T153_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T154_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T155.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T156.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T157_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T158.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T158_Overgrown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T158a.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T158a_Dead tree.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T159.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T159_Included bark.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T160.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T160_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T161.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T162.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T163.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T164.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T165.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T166.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T167.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T168.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T169.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T170.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T171.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T172.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T173.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T173_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T173_Wound on trunk_Close up.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T174.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T174_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T174_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T175.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T176_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T177.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T177_Leaning.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T178_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T179.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T179_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T180.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T181.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T182_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T183.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T183_Co-dominant trunks.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T183_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T184.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T185_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T186.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T187.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T187_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T188.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T189.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T190.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T190_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T190_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T191.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T191_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T192.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T193.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T193_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T194.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T194_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T195.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T195_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T196.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T197.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T198_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T199.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T200.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T201.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T201a.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T202.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T202_Drooping branches.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T203.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T204.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T205.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T206_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T207.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T208.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T209.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T211.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T212.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T213_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T214.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T215 (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T215 (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T216.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T217.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T218.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T219_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T219a.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T235.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T236.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T237.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T238.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T239.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T240.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T241.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T242.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T243.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T244.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T245.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T246.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T247.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T248.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T249.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T250.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T251.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T251_Pruning wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T252.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T253.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T254.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T255.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T255_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T256.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T257.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T258.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T259.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T259_Pruning wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T259_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T260.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T260_Leaning.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T261.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T262.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T263.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T264.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T265.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T266.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T267.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T268.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T269.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T270.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T271.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T271_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T271_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T272.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T272_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T273_Removed (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T273_Removed (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T274.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T275.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T275_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T276.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T277.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T278.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T278_Topped.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T279.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T279_Topped.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T280.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T281.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T282.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T283.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T283a.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T283b.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T284_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T285.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T286.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T287.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T288.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T289.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T290_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T291_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T292.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T292_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T293.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T294.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T295.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T295_Small crown size.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T296_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T306.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T307.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T309.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T310.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T311.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T311_Dead branch (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T311_Dead branch (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T312.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T312_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T313.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T313_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T314.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T314_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T315.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T315_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T316.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T317_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T318.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T318_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T318_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T319 (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T319 (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T319 (3).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T319_Crown (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T319_Crown (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T319_Crown (3).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T320.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T321 (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T321 (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T321_Crown (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T321_Crown (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T321_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T322 (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T322 (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T322_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T323.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T323_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T324.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T324_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T325_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T326.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T326_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T327.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T327_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T327_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T328.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T328_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T329.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T329_Dead branches.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T330.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T330_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T331.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T331_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T332.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T333.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T333_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T334.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T334_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T335.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T335_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T335_Dead stub.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T335_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T336.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T337.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T337_Co-dominant trunks.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T337_Dead branch (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T337_Dead branch (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T338.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T339.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T339_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T339_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T340.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T341.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T342_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T343_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T344_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T345_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T346_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T347.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T348.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T348_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T349.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T350.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T351.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T351_Co-dominant trunks.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T352_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T353.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T354.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T355.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T355_Asymmetric crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T356.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T357.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T357_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T358.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T359.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T359_Abnormal bark crack on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T359_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T360_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T361_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T362.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T362_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T363.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T363_Sparse foliage.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T364.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T365.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T366.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T367.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T368.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T368_Dead frond.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T369.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T370.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T371.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T372.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T373.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T374.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T375.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T376.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T376_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T376_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T377.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T377_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T378.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T379.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T379_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T380.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T381.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T382.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T383.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T384.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T385.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T386.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T387_Removed.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T388.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T389.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T390.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T391.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T391_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T392.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T392_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T392_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T392_Multiple trunks.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T393.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T393_Co-dominant trunks.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T393_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T394.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T394_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T395.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T396.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T397.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T398.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T399.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T400.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T401.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T402.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T411.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T412.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T413.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T414.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T415.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T416.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T416_Broken branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T417.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T418.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T418_Canker (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T418_Canker (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T419.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T420.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T421.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T421_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T422.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T423.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T424.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T425.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T426.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T427.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T427_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T428.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T429.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T430 (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T430 (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T430_Over-extending branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T431.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T432.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T433.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T433_Broken branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T434.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T435.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T435_Dead branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T436.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T437.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T438.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T439.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T440.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T440_Crown.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T441.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T441_Wound on branch (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T441_Wound on branch (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T442.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T442_Wound on branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T443 (1).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T443 (2).JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T443_Broken branch.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T443_Wound on trunk.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T444.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T445.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T446.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T447.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T448.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T449.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T450.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T451.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T452.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T453.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T454.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T455.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T456.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T457.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T458.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T459.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T460.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T461.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T462.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T463.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T464.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T465.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T466.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T467.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T468.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T469.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T470.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T471.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T472.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T473.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T474.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T475.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T476.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T477.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T478.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T479.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T480.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T481.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T482.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T483.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T525.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T526.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T527.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T528.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T529.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T530.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T531.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T532.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T533.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T534.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T534a.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T534b.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T534c.JPG\"","\"R:\\Arboriculture Team\\Works\\BLS\\Orders\\20260814_愉景灣\\4 Peninsula (蘅峰, 倚濤軒及碧濤軒)\\photos\\named\\T535.JPG\""]</script>
+  <script id="engine">
+/* Tree photo path list → schedule. Exposed as TreeSchedule for tests. */
+(function (root) {
+  const FILE_RE = /^T(\d+)([A-Za-z])?(?:\s+\((\d+)\))?(_(.*))?(\.[A-Za-z0-9]+)$/i;
+  const FILE_FIND_RE = /T\d+[A-Za-z]?(?:\s+\(\d+\))?(?:_[^/\\:*?"<>|\r\n]+)?\.[A-Za-z0-9]+/gi;
+  const TRAILING_INDEX_RE = /\s+\(\d+\)$/;
+  // Photo labels that are not conditions: whole view / wholeview / crown / tag / trunk base (exact only).
+  const NON_CONDITION_RE = /^(?:whole[\s_-]*view|crown|tag|trunk\s+base)$/i;
+  const GENERIC_FOLDERS = /^(arboriculture team|works|bls|orders|photos|named|photo|pictures|images|dcim|desktop|downloads|documents|files)$/i;
+
+  function stripLine(line) {
+    let s = String(line == null ? "" : line).replace(/^\uFEFF/, "").trim();
+    if (!s) return "";
+    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+      s = s.slice(1, -1).trim();
+    }
+    if (s.endsWith(",") && (s.match(/"/g) || []).length % 2 === 0) {
+      s = s.replace(/,+$/, "").trim();
+    }
+    return s;
+  }
+
+  function parseFilename(name) {
+    if (!name) return null;
+    const m = String(name).trim().match(FILE_RE);
+    if (!m) return null;
+    const num = parseInt(m[1], 10);
+    const letter = m[2] ? m[2].toLowerCase() : "";
+    const treeNo = "T" + m[1].replace(/^0+(?=\d)/, "") + letter;
+    // Keep numeric portion as parsed integer; display is T + original digits without leading zeros? 
+    // Examples are T1, T117a — input doesn't have leading zeros. Use decimal number string.
+    const displayNo = "T" + String(num) + letter;
+    let remark = null;
+    let remarkIgnored = false;
+    if (m[4]) {
+      const raw = (m[5] || "").replace(TRAILING_INDEX_RE, "");
+      if (NON_CONDITION_RE.test(raw)) {
+        remarkIgnored = true;
+        remark = null;
+      } else {
+        remark = raw;
+      }
+    }
+    return {
+      treeNo: displayNo,
+      num: num,
+      letter: letter,
+      remark: remark,
+      remarkIgnored: remarkIgnored,
+      ext: m[6]
+    };
+  }
+
+  function extractFromLine(line) {
+    const raw = String(line == null ? "" : line);
+    const s = stripLine(raw);
+    if (!s) return { skip: true, raw: raw };
+
+    const pathParts = s.split(/[/\\]/);
+    let last = (pathParts[pathParts.length - 1] || "").trim().replace(/["']$/, "");
+    let parsed = parseFilename(last);
+    if (parsed) {
+      return { skip: false, filename: last, path: s, parsed: parsed, raw: raw };
+    }
+
+    const found = s.match(FILE_FIND_RE);
+    if (found && found.length) {
+      const candidate = found[found.length - 1];
+      parsed = parseFilename(candidate);
+      if (parsed) {
+        return { skip: false, filename: candidate, path: s, parsed: parsed, raw: raw };
+      }
+    }
+    return { skip: false, unparsed: true, raw: raw, path: s };
+  }
+
+  var UNCOUNTABLE_REMARKS = {
+    "removed": true,
+    "duplicate": true,
+    "leaning": true,
+    "topped": true,
+    "overgrown": true,
+    "included bark": true,
+    "restricted root growth": true,
+    "small crown size": true,
+    "asymmetric crown": true,
+    "sparse foliage": true,
+    "leader of trunk was removed": true,
+    "leader was removed": true
+  };
+
+  var HEAD_NOUN_RE = /\b(areas|area|branches|branch|wounds|wound|cracks|crack|stubs|stub|fronds|frond|cankers|canker|bulges|bulge|trees|tree)\b/gi;
+  var HEAD_PLURALS = {
+    area: "areas",
+    branch: "branches",
+    wound: "wounds",
+    crack: "cracks",
+    stub: "stubs",
+    frond: "fronds",
+    canker: "cankers",
+    bulge: "bulges",
+    tree: "trees"
+  };
+
+  function precededByOn(text, index) {
+    return /\bon\s+$/i.test(text.slice(0, index));
+  }
+
+  function matchCapitalisation(original, replacement) {
+    if (!original) return replacement;
+    if (original === original.toUpperCase()) return replacement.toUpperCase();
+    var firstUpper = original.charAt(0) === original.charAt(0).toUpperCase();
+    if (firstUpper) return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+    return replacement;
+  }
+
+  function pluraliseRemark(remark, count) {
+    if (count < 2 || !remark) return remark;
+    if (UNCOUNTABLE_REMARKS[String(remark).toLowerCase()]) return remark;
+    HEAD_NOUN_RE.lastIndex = 0;
+    var match;
+    while ((match = HEAD_NOUN_RE.exec(remark)) !== null) {
+      if (precededByOn(remark, match.index)) continue;
+      var word = match[0];
+      var key = word.toLowerCase();
+      var plural = HEAD_PLURALS[key];
+      if (!plural) return remark; // already a plural head noun
+      return remark.slice(0, match.index) + matchCapitalisation(word, plural) + remark.slice(match.index + word.length);
+    }
+    return remark;
+  }
+
+  function formatConditions(remarks, counts) {
+    return remarks.map(function (r) {
+      return pluraliseRemark(r, (counts && counts[r]) || 0);
+    }).join(", ");
+  }
+
+  function flagOf(remarks) {
+    const set = remarks.map(function (r) { return r.toLowerCase(); });
+    if (set.indexOf("removed") !== -1) return "removed";
+    if (set.indexOf("dead tree") !== -1) return "dead";
+    if (set.indexOf("duplicate") !== -1) return "duplicate";
+    return "";
+  }
+
+  function detectSiteName(items) {
+    const dateCounts = Object.create(null);
+    const afterCounts = Object.create(null);
+    items.forEach(function (item) {
+      if (!item.path) return;
+      const parts = item.path.replace(/["']/g, "").split(/[/\\]/).filter(Boolean);
+      parts.forEach(function (part, i) {
+        if (/^\d{8}([_-].+)?$/.test(part)) {
+          dateCounts[part] = (dateCounts[part] || 0) + 1;
+          const next = parts[i + 1];
+          if (next && !GENERIC_FOLDERS.test(next) && !FILE_RE.test(next)) {
+            afterCounts[next] = (afterCounts[next] || 0) + 1;
+          }
+        }
+      });
+    });
+    function top(map) {
+      let best = "", n = 0;
+      Object.keys(map).forEach(function (k) {
+        if (map[k] > n) { n = map[k]; best = k; }
+      });
+      return best;
+    }
+    const datePart = top(dateCounts);
+    let sitePart = top(afterCounts);
+    if (sitePart) {
+      sitePart = sitePart.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+    }
+    const bits = [];
+    if (datePart) bits.push(datePart);
+    if (sitePart) bits.push(sitePart);
+    return bits.join("_");
+  }
+
+  function sanitizeFilename(name) {
+    return String(name)
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/[. ]+$/, "")
+      .slice(0, 150);
+  }
+
+  function padDate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function defaultExportName(site, date) {
+    const d = padDate(date || new Date());
+    const base = site ? site + "_樹木日程_" + d : "樹木日程_" + d;
+    return sanitizeFilename(base) + ".xlsx";
+  }
+
+  function parseText(text) {
+    const lines = String(text == null ? "" : text).replace(/^\uFEFF/, "").split(/\r\n|\n|\r/);
+    const trees = Object.create(null);
+    const order = [];
+    const unparsed = [];
+    const items = [];
+    let photoCount = 0;
+
+    lines.forEach(function (line, idx) {
+      const ex = extractFromLine(line);
+      if (ex.skip) return;
+      if (ex.unparsed) {
+        unparsed.push({ lineNo: idx + 1, text: ex.raw });
+        return;
+      }
+      photoCount += 1;
+      items.push(ex);
+      const p = ex.parsed;
+      let rec = trees[p.treeNo];
+      if (!rec) {
+        rec = {
+          treeNo: p.treeNo,
+          num: p.num,
+          letter: p.letter,
+          remarks: [],
+          remarkCounts: Object.create(null),
+          files: []
+        };
+        trees[p.treeNo] = rec;
+        order.push(p.treeNo);
+      }
+      rec.files.push(ex.filename);
+      if (p.remark) {
+        if (rec.remarks.indexOf(p.remark) === -1) rec.remarks.push(p.remark);
+        rec.remarkCounts[p.remark] = (rec.remarkCounts[p.remark] || 0) + 1;
+      }
+    });
+
+    const rows = order.map(function (id) { return trees[id]; }).sort(function (a, b) {
+      return a.num - b.num || (a.letter < b.letter ? -1 : a.letter > b.letter ? 1 : 0);
+    }).map(function (rec) {
+      const conditions = formatConditions(rec.remarks, rec.remarkCounts);
+      return {
+        treeNo: rec.treeNo,
+        conditions: conditions,
+        remarks: rec.remarks.slice(),
+        remarkCounts: Object.assign({}, rec.remarkCounts),
+        photoCount: rec.files.length,
+        files: rec.files.slice(),
+        flag: flagOf(rec.remarks)
+      };
+    });
+
+    const withConditions = rows.filter(function (r) { return r.remarks.length > 0; }).length;
+    const removed = rows.filter(function (r) { return r.flag === "removed"; }).length;
+    const duplicate = rows.filter(function (r) { return r.flag === "duplicate"; }).length;
+    const deadTree = rows.filter(function (r) { return r.flag === "dead"; }).length;
+    const site = detectSiteName(items);
+
+    return {
+      rows: rows,
+      unparsed: unparsed,
+      photoCount: photoCount,
+      treeCount: rows.length,
+      withConditions: withConditions,
+      removed: removed,
+      duplicate: duplicate,
+      deadTree: deadTree,
+      site: site,
+      exportName: defaultExportName(site, new Date())
+    };
+  }
+
+  /* ---- minimal XLSX (ZIP STORE) writer ---- */
+  const CRC_TABLE = (function () {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function enc(str) {
+    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(str);
+    const out = [];
+    const s = String(str);
+    for (let i = 0; i < s.length; i++) {
+      let c = s.charCodeAt(i);
+      if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length) {
+        const d = s.charCodeAt(i + 1);
+        if (d >= 0xDC00 && d <= 0xDFFF) {
+          c = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00);
+          i++;
+        }
+      }
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F));
+      else if (c < 0x10000) out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+      else out.push(0xF0 | (c >> 18), 0x80 | ((c >> 12) & 0x3F), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+    }
+    return Uint8Array.from(out);
+  }
+
+  function u16(n) { return [n & 0xFF, (n >>> 8) & 0xFF]; }
+  function u32(n) {
+    return [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+  }
+
+  function zipStore(files) {
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    files.forEach(function (file) {
+      const nameBytes = enc(file.name);
+      const data = (file.data && typeof file.data !== "string" && typeof file.data.length === "number") ? file.data : enc(String(file.data));
+      const crc = crc32(data);
+      const flag = 0x0800; // UTF-8
+      const local = [];
+      function push(arr) { for (let i = 0; i < arr.length; i++) local.push(arr[i]); }
+      push(u32(0x04034b50));
+      push(u16(20));
+      push(u16(flag));
+      push(u16(0));
+      push(u16(0));
+      push(u16(0));
+      push(u32(crc));
+      push(u32(data.length));
+      push(u32(data.length));
+      push(u16(nameBytes.length));
+      push(u16(0));
+      const localHeader = new Uint8Array(local.length + nameBytes.length + data.length);
+      localHeader.set(local, 0);
+      localHeader.set(nameBytes, local.length);
+      localHeader.set(data, local.length + nameBytes.length);
+      localParts.push(localHeader);
+
+      const central = [];
+      function pushc(arr) { for (let i = 0; i < arr.length; i++) central.push(arr[i]); }
+      pushc(u32(0x02014b50));
+      pushc(u16(20));
+      pushc(u16(20));
+      pushc(u16(flag));
+      pushc(u16(0));
+      pushc(u16(0));
+      pushc(u16(0));
+      pushc(u32(crc));
+      pushc(u32(data.length));
+      pushc(u32(data.length));
+      pushc(u16(nameBytes.length));
+      pushc(u16(0));
+      pushc(u16(0));
+      pushc(u16(0));
+      pushc(u16(0));
+      pushc(u32(0));
+      pushc(u32(offset));
+      const centralHeader = new Uint8Array(central.length + nameBytes.length);
+      centralHeader.set(central, 0);
+      centralHeader.set(nameBytes, central.length);
+      centralParts.push(centralHeader);
+      offset += localHeader.length;
+    });
+
+    const cdOffset = offset;
+    let cdSize = 0;
+    centralParts.forEach(function (p) { cdSize += p.length; });
+    const eocd = [];
+    function pushe(arr) { for (let i = 0; i < arr.length; i++) eocd.push(arr[i]); }
+    pushe(u32(0x06054b50));
+    pushe(u16(0));
+    pushe(u16(0));
+    pushe(u16(files.length));
+    pushe(u16(files.length));
+    pushe(u32(cdSize));
+    pushe(u32(cdOffset));
+    pushe(u16(0));
+
+    const out = new Uint8Array(offset + cdSize + eocd.length);
+    let pos = 0;
+    localParts.forEach(function (p) { out.set(p, pos); pos += p.length; });
+    centralParts.forEach(function (p) { out.set(p, pos); pos += p.length; });
+    out.set(eocd, pos);
+    return out;
+  }
+
+  function xmlEscape(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function cellRef(col, row) {
+    let c = col, s = "";
+    while (c > 0) {
+      const m = (c - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      c = Math.floor((c - 1) / 26);
+    }
+    return s + row;
+  }
+
+  function inlineCell(ref, text, style) {
+    const t = xmlEscape(text);
+    const space = /^\s|\s$|\n/.test(String(text)) ? ' xml:space="preserve"' : "";
+    return '<c r="' + ref + '" t="inlineStr" s="' + style + '"><is><t' + space + ">" + t + "</t></is></c>";
+  }
+
+  function numberCell(ref, num, style) {
+    return '<c r="' + ref + '" s="' + style + '"><v>' + String(num) + "</v></c>";
+  }
+
+  // Fix styles properly in buildXlsx rather than the broken count above.
+  function buildStyles() {
+    // styles:
+    // 0 default
+    // 1 header
+    // 2 wrap normal, 3 wrap normal center
+    // 4 removed wrap, 5 removed center
+    // 6 duplicate wrap, 7 duplicate center
+    // 8 dead wrap, 9 dead center
+    const xfs = [
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+    ];
+    const fills = [0, 0, 3, 4, 5]; // unused first two placeholders; actual fill ids: none=0, gray=1, header=2, removed=3, dup=4, dead=5
+    const pairs = [0, 3, 4, 5];
+    pairs.forEach(function (fillId) {
+      xfs.push('<xf numFmtId="0" fontId="0" fillId="' + fillId + '" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>');
+      xfs.push('<xf numFmtId="0" fontId="0" fillId="' + fillId + '" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>');
+    });
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="2">' +
+        '<font><sz val="11"/><color theme="1"/><name val="Calibri"/><charset val="136"/><family val="2"/></font>' +
+        '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><charset val="136"/><family val="2"/></font>' +
+      "</fonts>" +
+      '<fills count="6">' +
+        '<fill><patternFill patternType="none"/></fill>' +
+        '<fill><patternFill patternType="gray125"/></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FF1C4A38"/><bgColor indexed="64"/></patternFill></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFFDE8E4"/><bgColor indexed="64"/></patternFill></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFFBEECA"/><bgColor indexed="64"/></patternFill></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFECE4F7"/><bgColor indexed="64"/></patternFill></fill>' +
+      "</fills>" +
+      '<borders count="2">' +
+        "<border><left/><right/><top/><bottom/><diagonal/></border>" +
+        '<border>' +
+          '<left style="thin"><color rgb="FFD0D5DD"/></left>' +
+          '<right style="thin"><color rgb="FFD0D5DD"/></right>' +
+          '<top style="thin"><color rgb="FFD0D5DD"/></top>' +
+          '<bottom style="thin"><color rgb="FFD0D5DD"/></bottom>' +
+          "<diagonal/>" +
+        "</border>" +
+      "</borders>" +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="' + xfs.length + '">' + xfs.join("") + "</cellXfs>" + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+      "</styleSheet>";
+  }
+
+  // style ids: 0 def, 1 header, 2 normal, 3 normal center, 4 rem, 5 rem c, 6 dup, 7 dup c, 8 dead, 9 dead c
+  function stylesForFlag(flag) {
+    if (flag === "removed") return { wrap: 4, center: 5 };
+    if (flag === "duplicate") return { wrap: 6, center: 7 };
+    if (flag === "dead") return { wrap: 8, center: 9 };
+    return { wrap: 2, center: 3 };
+  }
+
+  function worksheet(nameIgnored, headers, rows, opts) {
+    opts = opts || {};
+    const colCount = headers.length;
+    const lastRef = cellRef(colCount, rows.length + 1);
+    const colXml = (opts.widths || []).map(function (w, i) {
+      return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
+    }).join("");
+    const parts = [];
+    parts.push('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>');
+    parts.push('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="0"/></sheetPr>');
+    parts.push('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>');
+    if (colXml) parts.push("<cols>" + colXml + "</cols>");
+    parts.push("<sheetData>");
+    const headCells = headers.map(function (h, i) {
+      return inlineCell(cellRef(i + 1, 1), h, 1);
+    }).join("");
+    parts.push('<row r="1" ht="22" customHeight="1">' + headCells + "</row>");
+    rows.forEach(function (row, idx) {
+      const r = idx + 2;
+      const st = stylesForFlag(row.flag || "");
+      const ht = row.height || Math.min(90, 16 + 14 * Math.max(1, (row.lines || 1)));
+      const cells = row.cells.map(function (cell, i) {
+        const style = cell.center ? st.center : st.wrap;
+        if (cell.type === "n") return numberCell(cellRef(i + 1, r), cell.v, style);
+        return inlineCell(cellRef(i + 1, r), cell.v, style);
+      }).join("");
+      parts.push('<row r="' + r + '" ht="' + ht + '" customHeight="1">' + cells + "</row>");
+    });
+    parts.push("</sheetData>");
+    if (rows.length) parts.push('<autoFilter ref="A1:' + lastRef + '"/>');
+    parts.push('<pageSetup orientation="landscape" paperSize="9"/>');
+    parts.push("</worksheet>");
+    return parts.join("");
+  }
+
+  function isoNow() {
+    return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  }
+
+  function buildXlsx(result) {
+    const rows = (result && result.rows) || [];
+    const unparsed = (result && result.unparsed) || [];
+    const sheet1 = worksheet("日程",
+      ["Tree No.", "Conditions", "Photo Count", "Photo Files"],
+      rows.map(function (r) {
+        const files = r.files.join("\n");
+        return {
+          flag: r.flag,
+          lines: Math.max(1, r.files.length),
+          cells: [
+            { v: r.treeNo, center: true },
+            { v: r.conditions },
+            { v: r.photoCount, type: "n", center: true },
+            { v: files }
+          ]
+        };
+      }),
+      { widths: [12, 62, 13, 72] }
+    );
+
+    const sheets = [{ name: "日程", xml: sheet1 }];
+    if (unparsed.length) {
+      sheets.push({
+        name: "未能分析",
+        xml: worksheet("未能分析",
+          ["Line", "Text"],
+          unparsed.map(function (u) {
+            return {
+              flag: "",
+              lines: 1,
+              cells: [
+                { v: u.lineNo, type: "n", center: true },
+                { v: u.text }
+              ]
+            };
+          }),
+          { widths: [10, 100] }
+        )
+      });
+    }
+
+    function safeSheetName(n) {
+      return String(n).replace(/[:\\/?*\[\]]/g, " ").slice(0, 31) || "Sheet";
+    }
+
+    const sheetRels = sheets.map(function (s, i) {
+      return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>';
+    }).join("") +
+      '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+
+    const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      "<sheets>" +
+      sheets.map(function (s, i) {
+        return '<sheet name="' + xmlEscape(safeSheetName(s.name)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>';
+      }).join("") +
+      "</sheets></workbook>";
+
+    const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      sheets.map(function (s, i) {
+        return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+      }).join("") +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+      '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>' +
+      "</Types>";
+
+    const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
+      '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>' +
+      "</Relationships>";
+
+    const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheetRels +
+      "</Relationships>";
+
+    const now = isoNow();
+    const core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
+      "<dc:title>" + xmlEscape((result && result.site) ? result.site + " 樹木日程" : "樹木日程") + "</dc:title>" +
+      "<dc:creator>相片轉日程</dc:creator>" +
+      "<cp:lastModifiedBy>相片轉日程</cp:lastModifiedBy>" +
+      '<dcterms:created xsi:type="dcterms:W3CDTF">' + now + "</dcterms:created>" +
+      '<dcterms:modified xsi:type="dcterms:W3CDTF">' + now + "</dcterms:modified>" +
+      "</cp:coreProperties>";
+
+    const titles = sheets.map(function (s) { return "<vt:lpstr>" + xmlEscape(safeSheetName(s.name)) + "</vt:lpstr>"; }).join("");
+    const app = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">' +
+      "<Application>相片轉日程</Application>" +
+      "<DocSecurity>0</DocSecurity><ScaleCrop>false</ScaleCrop>" +
+      "<HeadingPairs><vt:vector size=\"2\" baseType=\"variant\"><vt:variant><vt:lpstr>Worksheets</vt:lpstr></vt:variant><vt:variant><vt:i4>" + sheets.length + "</vt:i4></vt:variant></vt:vector></HeadingPairs>" +
+      "<TitlesOfParts><vt:vector size=\"" + sheets.length + "\" baseType=\"lpstr\">" + titles + "</vt:vector></TitlesOfParts>" +
+      "</Properties>";
+
+    const files = [
+      { name: "[Content_Types].xml", data: contentTypes },
+      { name: "_rels/.rels", data: rels },
+      { name: "docProps/core.xml", data: core },
+      { name: "docProps/app.xml", data: app },
+      { name: "xl/workbook.xml", data: workbook },
+      { name: "xl/_rels/workbook.xml.rels", data: wbRels },
+      { name: "xl/styles.xml", data: buildStyles() }
+    ];
+    sheets.forEach(function (s, i) {
+      files.push({ name: "xl/worksheets/sheet" + (i + 1) + ".xml", data: s.xml });
+    });
+    return zipStore(files);
+  }
+
+  /* ---- Existing workbook: read ZIP (deflate/store) and write Remarks ---- */
+
+  function decodeUtf8(bytes) {
+    if (typeof TextDecoder !== "undefined") return new TextDecoder("utf-8").decode(bytes);
+    var out = "", i = 0;
+    while (i < bytes.length) {
+      var c = bytes[i++];
+      if (c < 0x80) out += String.fromCharCode(c);
+      else if (c < 0xE0) out += String.fromCharCode(((c & 0x1F) << 6) | (bytes[i++] & 0x3F));
+      else if (c < 0xF0) out += String.fromCharCode(((c & 0x0F) << 12) | ((bytes[i++] & 0x3F) << 6) | (bytes[i++] & 0x3F));
+      else {
+        var cp = ((c & 0x07) << 18) | ((bytes[i++] & 0x3F) << 12) | ((bytes[i++] & 0x3F) << 6) | (bytes[i++] & 0x3F);
+        cp -= 0x10000;
+        out += String.fromCharCode(0xD800 + (cp >> 10), 0xDC00 + (cp & 0x3FF));
+      }
+    }
+    return out;
+  }
+
+  /* Pure-JS raw DEFLATE inflate (RFC 1951) fallback. */
+  function inflateRaw(src) {
+    var pos = 0, bitBuf = 0, bitCnt = 0;
+    var out = new Uint8Array(Math.max(1024, src.length * 3));
+    var outLen = 0;
+    function grow(n) {
+      if (outLen + n <= out.length) return;
+      var size = out.length * 2;
+      while (size < outLen + n) size *= 2;
+      var nb = new Uint8Array(size);
+      nb.set(out.subarray(0, outLen));
+      out = nb;
+    }
+    function bits(n) {
+      while (bitCnt < n) {
+        if (pos >= src.length) throw new Error("壓縮資料不完整");
+        bitBuf |= src[pos++] << bitCnt;
+        bitCnt += 8;
+      }
+      var v = bitBuf & ((1 << n) - 1);
+      bitBuf >>>= n;
+      bitCnt -= n;
+      return v;
+    }
+    function build(lengths) {
+      var counts = new Array(16).fill(0);
+      for (var i = 0; i < lengths.length; i++) counts[lengths[i]]++;
+      counts[0] = 0;
+      var offs = new Array(16).fill(0);
+      for (var b = 1; b < 16; b++) offs[b] = offs[b - 1] + counts[b - 1];
+      var symbols = new Array(lengths.length);
+      for (var s = 0; s < lengths.length; s++) if (lengths[s]) symbols[offs[lengths[s]]++] = s;
+      return { counts: counts, symbols: symbols };
+    }
+    function decode(h) {
+      var code = 0, first = 0, index = 0;
+      for (var len = 1; len <= 15; len++) {
+        code |= bits(1);
+        var count = h.counts[len];
+        if (code - first < count) return h.symbols[index + (code - first)];
+        index += count;
+        first = (first + count) << 1;
+        code <<= 1;
+      }
+      throw new Error("壓縮資料格式錯誤");
+    }
+    var LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+    var LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+    var DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+    var DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+    var CL_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+
+    var fixedLit = null, fixedDist = null;
+    function block(lit, dist) {
+      for (;;) {
+        var sym = decode(lit);
+        if (sym < 256) {
+          grow(1);
+          out[outLen++] = sym;
+        } else if (sym === 256) {
+          return;
+        } else {
+          sym -= 257;
+          if (sym >= 29) throw new Error("壓縮資料格式錯誤");
+          var len = LEN_BASE[sym] + bits(LEN_EXTRA[sym]);
+          var ds = decode(dist);
+          if (ds >= 30) throw new Error("壓縮資料格式錯誤");
+          var d = DIST_BASE[ds] + bits(DIST_EXTRA[ds]);
+          if (d > outLen) throw new Error("壓縮資料格式錯誤");
+          grow(len);
+          var from = outLen - d;
+          for (var k = 0; k < len; k++) out[outLen++] = out[from + k];
+        }
+      }
+    }
+
+    var final = 0;
+    do {
+      final = bits(1);
+      var type = bits(2);
+      if (type === 0) {
+        bitBuf = 0; bitCnt = 0;
+        if (pos + 4 > src.length) throw new Error("壓縮資料不完整");
+        var len0 = src[pos] | (src[pos + 1] << 8);
+        pos += 4;
+        if (pos + len0 > src.length) throw new Error("壓縮資料不完整");
+        grow(len0);
+        out.set(src.subarray(pos, pos + len0), outLen);
+        outLen += len0;
+        pos += len0;
+      } else if (type === 1) {
+        if (!fixedLit) {
+          var ll = new Array(288);
+          for (var i = 0; i < 288; i++) ll[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
+          fixedLit = build(ll);
+          fixedDist = build(new Array(30).fill(5));
+        }
+        block(fixedLit, fixedDist);
+      } else if (type === 2) {
+        var hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4;
+        var cl = new Array(19).fill(0);
+        for (var c = 0; c < hclen; c++) cl[CL_ORDER[c]] = bits(3);
+        var clH = build(cl);
+        var lens = [];
+        while (lens.length < hlit + hdist) {
+          var s2 = decode(clH);
+          if (s2 < 16) lens.push(s2);
+          else if (s2 === 16) {
+            if (!lens.length) throw new Error("壓縮資料格式錯誤");
+            var rep = bits(2) + 3, prev = lens[lens.length - 1];
+            while (rep--) lens.push(prev);
+          } else if (s2 === 17) {
+            var r17 = bits(3) + 3;
+            while (r17--) lens.push(0);
+          } else {
+            var r18 = bits(7) + 11;
+            while (r18--) lens.push(0);
+          }
+        }
+        block(build(lens.slice(0, hlit)), build(lens.slice(hlit)));
+      } else {
+        throw new Error("壓縮資料格式錯誤");
+      }
+    } while (!final);
+    return out.subarray(0, outLen);
+  }
+
+  function inflateEntry(data) {
+    if (typeof DecompressionStream === "function" && typeof Blob === "function" && typeof Response === "function") {
+      try {
+        var ds = new DecompressionStream("deflate-raw");
+        var stream = new Blob([data]).stream().pipeThrough(ds);
+        return new Response(stream).arrayBuffer().then(function (buf) {
+          return new Uint8Array(buf);
+        }, function () {
+          return inflateRaw(data);
+        });
+      } catch (e) {
+        // fall through to JS inflate
+      }
+    }
+    return Promise.resolve().then(function () { return inflateRaw(data); });
+  }
+
+  function readU16(b, o) { return b[o] | (b[o + 1] << 8); }
+  function readU32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+
+  function readZip(buffer) {
+    var b = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    var eocd = -1;
+    for (var i = b.length - 22; i >= Math.max(0, b.length - 22 - 65535); i--) {
+      if (readU32(b, i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return Promise.reject(new Error("不是有效的 .xlsx 檔案（找不到 ZIP 目錄）"));
+    var count = readU16(b, eocd + 10);
+    var cdOff = readU32(b, eocd + 16);
+    if (count === 0xFFFF || cdOff === 0xFFFFFFFF) return Promise.reject(new Error("暫不支援 ZIP64 格式的 Excel 檔案"));
+    var entries = [];
+    var p = cdOff;
+    for (var n = 0; n < count; n++) {
+      if (readU32(b, p) !== 0x02014b50) return Promise.reject(new Error("ZIP 目錄損壞"));
+      var e = {
+        flag: readU16(b, p + 8),
+        method: readU16(b, p + 10),
+        crc: readU32(b, p + 16),
+        csize: readU32(b, p + 20),
+        usize: readU32(b, p + 24),
+        nameLen: readU16(b, p + 28),
+        extraLen: readU16(b, p + 30),
+        commentLen: readU16(b, p + 32),
+        localOff: readU32(b, p + 42)
+      };
+      e.name = decodeUtf8(b.subarray(p + 46, p + 46 + e.nameLen));
+      entries.push(e);
+      p += 46 + e.nameLen + e.extraLen + e.commentLen;
+    }
+    var files = [];
+    var chain = Promise.resolve();
+    entries.forEach(function (e) {
+      chain = chain.then(function () {
+        var lo = e.localOff;
+        if (readU32(b, lo) !== 0x04034b50) throw new Error("ZIP 內容損壞");
+        if (e.flag & 1) throw new Error("不支援有密碼保護的 Excel 檔案");
+        var start = lo + 30 + readU16(b, lo + 26) + readU16(b, lo + 28);
+        var raw = b.subarray(start, start + e.csize);
+        var got;
+        if (e.method === 0) got = Promise.resolve(raw.slice());
+        else if (e.method === 8) got = inflateEntry(raw);
+        else throw new Error("不支援的 ZIP 壓縮方式：" + e.method);
+        return got.then(function (data) {
+          if (crc32(data) !== e.crc) throw new Error("檔案內容校驗失敗：" + e.name);
+          files.push({ name: e.name, data: data });
+        });
+      });
+    });
+    return chain.then(function () { return files; });
+  }
+
+  function findFile(files, name) {
+    for (var i = 0; i < files.length; i++) if (files[i].name === name) return files[i];
+    var lower = name.toLowerCase();
+    for (var j = 0; j < files.length; j++) if (files[j].name.toLowerCase() === lower) return files[j];
+    return null;
+  }
+
+  function xmlDecode(s) {
+    return String(s).replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, function (m, e) {
+      if (e === "amp") return "&";
+      if (e === "lt") return "<";
+      if (e === "gt") return ">";
+      if (e === "quot") return '"';
+      if (e === "apos") return "'";
+      var code = e.charAt(1) === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      if (code > 0xFFFF) { code -= 0x10000; return String.fromCharCode(0xD800 + (code >> 10), 0xDC00 + (code & 0x3FF)); }
+      return String.fromCharCode(code);
+    });
+  }
+
+  function attrOf(attrs, name) {
+    var re = new RegExp("(?:^|\\s)" + name.replace(":", "\\:") + "\\s*=\\s*(\"([^\"]*)\"|'([^']*)')");
+    var m = attrs.match(re);
+    if (!m) return null;
+    return xmlDecode(m[2] != null ? m[2] : m[3]);
+  }
+
+  function richText(xml) {
+    if (!xml) return "";
+    var s = xml.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, "");
+    var out = "", re = /<(?:\w+:)?t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?t>)/g, m;
+    while ((m = re.exec(s)) !== null) out += xmlDecode(m[1] || "");
+    return out;
+  }
+
+  function parseSharedStrings(files) {
+    var f = findFile(files, "xl/sharedStrings.xml");
+    if (!f) return [];
+    var xml = decodeUtf8(f.data);
+    var list = [], re = /<(?:\w+:)?si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g, m;
+    while ((m = re.exec(xml)) !== null) list.push(richText(m[1] || ""));
+    return list;
+  }
+
+  function colToNum(col) {
+    var n = 0;
+    for (var i = 0; i < col.length; i++) n = n * 26 + (col.charCodeAt(i) - 64);
+    return n;
+  }
+  function numToCol(n) {
+    var s = "";
+    while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+
+  function resolvePath(base, target) {
+    if (target.charAt(0) === "/") return target.slice(1);
+    var parts = base.split("/");
+    parts.pop();
+    target.split("/").forEach(function (seg) {
+      if (seg === "..") parts.pop();
+      else if (seg && seg !== ".") parts.push(seg);
+    });
+    return parts.join("/");
+  }
+
+  function listSheets(files) {
+    var wbFile = findFile(files, "xl/workbook.xml");
+    if (!wbFile) throw new Error("這不是 Excel 活頁簿（找不到 xl/workbook.xml）");
+    var wb = decodeUtf8(wbFile.data);
+    var relsFile = findFile(files, "xl/_rels/workbook.xml.rels");
+    var rels = {};
+    if (relsFile) {
+      var rx = decodeUtf8(relsFile.data), rm, rre = /<(?:\w+:)?Relationship\b([^>]*)\/?>/g;
+      while ((rm = rre.exec(rx)) !== null) {
+        rels[attrOf(rm[1], "Id")] = { target: attrOf(rm[1], "Target"), type: attrOf(rm[1], "Type") || "" };
+      }
+    }
+    var sheets = [], sm, sre = /<(?:\w+:)?sheet\b([^>]*)\/?>/g, idx = 0;
+    while ((sm = sre.exec(wb)) !== null) {
+      var rid = attrOf(sm[1], "r:id") || attrOf(sm[1], "id");
+      var rel = rid && rels[rid];
+      var path = rel && rel.target ? resolvePath("xl/workbook.xml", rel.target) : "xl/worksheets/sheet" + (idx + 1) + ".xml";
+      sheets.push({ name: attrOf(sm[1], "name") || ("Sheet" + (idx + 1)), path: path, index: idx });
+      idx++;
+    }
+    return sheets;
+  }
+
+  /* Parse a worksheet into rows of cells with source offsets. */
+  function parseSheetXml(xml, shared) {
+    var rows = [];
+    var rowRe = /<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g;
+    var rm;
+    var autoRow = 0;
+    while ((rm = rowRe.exec(xml)) !== null) {
+      var rAttr = attrOf(rm[1], "r");
+      var rowNum = rAttr ? parseInt(rAttr, 10) : autoRow + 1;
+      autoRow = rowNum;
+      var row = { row: rowNum, start: rm.index, end: rm.index + rm[0].length, selfClosing: rm[2] == null, cells: {} };
+      if (rm[2] != null) {
+        var inner = rm[2];
+        var innerStart = rm.index + rm[0].indexOf(">") + 1;
+        var cellRe = /<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g;
+        var cm, autoCol = 0;
+        while ((cm = cellRe.exec(inner)) !== null) {
+          var ref = attrOf(cm[1], "r");
+          var col;
+          if (ref) col = colToNum(ref.replace(/\d+$/, "").toUpperCase());
+          else col = autoCol + 1;
+          autoCol = col;
+          var type = attrOf(cm[1], "t") || "n";
+          var body = cm[2];
+          var text = "";
+          if (body != null) {
+            if (type === "inlineStr") {
+              var isM = body.match(/<(?:\w+:)?is\b[^>]*>([\s\S]*?)<\/(?:\w+:)?is>/);
+              text = isM ? richText(isM[1]) : "";
+            } else {
+              var vM = body.match(/<(?:\w+:)?v\b[^>]*>([\s\S]*?)<\/(?:\w+:)?v>/);
+              var v = vM ? xmlDecode(vM[1]) : "";
+              if (type === "s") text = shared[parseInt(v, 10)] || "";
+              else text = v;
+            }
+          }
+          row.cells[col] = {
+            col: col,
+            type: type,
+            text: text,
+            attrs: cm[1],
+            start: innerStart + cm.index,
+            end: innerStart + cm.index + cm[0].length,
+            prefix: (cm[0].match(/^<(\w+:)?c/) || [])[1] || ""
+          };
+        }
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  function normHeader(s) {
+    return String(s || "").replace(/\s+/g, " ").trim().toLowerCase().replace(/[\s.:：．。]+$/g, "").replace(/\s+/g, " ");
+  }
+  var TREE_HEADERS = ["tree no", "tree number", "tree no.", "樹木編號", "樹木編號 no"];
+  var REMARK_HEADERS = ["remarks", "remark", "備註"];
+  function isTreeHeader(s) {
+    var h = normHeader(s);
+    return h === "tree no" || h === "tree number" || h === "樹木編號" || h === "tree id";
+  }
+  function isRemarkHeader(s) {
+    var h = normHeader(s);
+    return h === "remarks" || h === "remark" || h === "備註";
+  }
+
+  function normaliseTreeId(value) {
+    var s = String(value == null ? "" : value).trim();
+    if (!s) return null;
+    var m = s.match(/^(.*?)[Tt]\s*0*(\d+)\s*([A-Za-z])?$/);
+    if (!m) {
+      // Numeric-looking only? not a tree id.
+      return null;
+    }
+    var prefix = m[1];
+    if (prefix && /[A-Za-z0-9]$/.test(prefix) && !/[\s\-_#:：]$/.test(prefix)) {
+      // e.g. "STREET1" — letter immediately before T means not a tree prefix
+      return null;
+    }
+    return "T" + String(parseInt(m[2], 10)) + (m[3] ? m[3].toLowerCase() : "");
+  }
+
+  function locateHeaders(sheetsData) {
+    var best = null;
+    sheetsData.forEach(function (sd) {
+      var treeHits = [], remarkHits = [];
+      sd.rows.forEach(function (row) {
+        if (row.row > 40) return;
+        Object.keys(row.cells).forEach(function (c) {
+          var cell = row.cells[c];
+          if (isTreeHeader(cell.text)) treeHits.push({ row: row.row, col: cell.col });
+          if (isRemarkHeader(cell.text)) remarkHits.push({ row: row.row, col: cell.col });
+        });
+      });
+      if (!treeHits.length || !remarkHits.length) return;
+      // Prefer tree header; remarks column: same row preferred, else nearest remark header.
+      var choice = null;
+      treeHits.forEach(function (t) {
+        remarkHits.forEach(function (rk) {
+          var score = Math.abs(rk.row - t.row);
+          if (!choice || score < choice.score) choice = { tree: t, remark: rk, score: score };
+        });
+      });
+      var headerRow = Math.max(choice.tree.row, choice.remark.row);
+      var cand = {
+        sheet: sd,
+        treeCol: choice.tree.col,
+        remarkCol: choice.remark.col,
+        treeHeaderRow: choice.tree.row,
+        remarkHeaderRow: choice.remark.row,
+        headerRow: headerRow,
+        both: true
+      };
+      if (!best || sd.index < best.sheet.index) {
+        if (!best) best = cand;
+        else best = best; // keep first sheet in workbook order
+      }
+    });
+    return best;
+  }
+
+  // Replace policy: matched rows get exactly the analysed conditions; blank conditions clear Remarks.
+  function decideRemark(existing, photo) {
+    var ex = String(existing == null ? "" : existing);
+    var ph = String(photo == null ? "" : photo).trim();
+    if (ex.trim() === ph) return { action: "unchanged", value: ph, same: true };
+    if (!ph) return { action: "cleared", value: "" };
+    if (!ex.trim()) return { action: "written", value: ph };
+    return { action: "replaced", value: ph };
+  }
+
+  function headerText(s) {
+    return String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  }
+
+  // Health / Structure / Form columns, searched in the header area (first 40 rows).
+  function locateConditionColumns(sd, headerRow) {
+    var found = { health: null, structure: null, form: null };
+    function consider(key, col, row, text) {
+      var dist = Math.abs(row - headerRow);
+      if (!found[key] || dist < found[key].dist) found[key] = { col: col, row: row, dist: dist, header: text };
+    }
+    sd.rows.forEach(function (row) {
+      if (row.row > 40) return;
+      Object.keys(row.cells).forEach(function (c) {
+        var text = String(row.cells[c].text || "");
+        var h = headerText(text);
+        if (!h) return;
+        var col = Number(c);
+        if (h.indexOf("health") !== -1) consider("health", col, row.row, text);
+        if (h.indexOf("structur") !== -1) consider("structure", col, row.row, text); // Structure / Structural Condition
+        var f = h.replace(/[\s.:：*]+$/g, "");
+        if (f === "form" || f === "tree form") consider("form", col, row.row, text);
+      });
+    });
+    return found;
+  }
+
+  function isRemovedOnly(conditions) {
+    return String(conditions || "").trim().toLowerCase() === "removed";
+  }
+
+  function openWorkbook(buffer) {
+    return readZip(buffer).then(function (files) {
+      var shared = parseSharedStrings(files);
+      var sheets = listSheets(files).map(function (s) {
+        var f = findFile(files, s.path);
+        var xml = f ? decodeUtf8(f.data) : "";
+        return { name: s.name, path: f ? f.name : s.path, index: s.index, xml: xml, rows: parseSheetXml(xml, shared), found: !!f };
+      });
+      return { files: files, shared: shared, sheets: sheets };
+    });
+  }
+
+  function setCellInline(cellXmlPrefix, attrs, ref, text) {
+    var kept = attrs.replace(/\s(?:\w+:)?t\s*=\s*("[^"]*"|'[^']*')/g, "");
+    if (!/(?:^|\s)(?:\w+:)?r\s*=/.test(kept)) kept = ' r="' + ref + '"' + kept;
+    var space = /^\s|\s$|\n/.test(text) ? ' xml:space="preserve"' : "";
+    var p = cellXmlPrefix || "";
+    return "<" + p + "c" + kept.replace(/\s+$/, "") + ' t="inlineStr"><' + p + "is><" + p + "t" + space + ">" + xmlEscape(text) + "</" + p + "t></" + p + "is></" + p + "c>";
+  }
+
+  function clearCellXml(prefix, attrs, ref) {
+    var kept = attrs.replace(/\s(?:\w+:)?t\s*=\s*("[^"]*"|'[^']*')/g, "");
+    if (!/(?:^|\s)(?:\w+:)?r\s*=/.test(kept)) kept = ' r="' + ref + '"' + kept;
+    var p = prefix || "";
+    return "<" + p + "c" + kept.replace(/\s+$/, "") + "></" + p + "c>";
+  }
+
+  function applyRemarks(wb, analysisRows) {
+    var target = locateHeaders(wb.sheets);
+    if (!target) throw new Error("找不到同時有「Tree No.」及「Remarks」標題的工作表。");
+    var sd = target.sheet;
+    var photoMap = Object.create(null);
+    analysisRows.forEach(function (r) { photoMap[r.treeNo] = r; });
+
+    var matched = [];
+    var edits = [];
+    var inventoryIds = Object.create(null);
+    var condCols = locateConditionColumns(sd, target.headerRow);
+    var dashKeys = ["health", "structure", "form"].filter(function (k) { return !!condCols[k]; });
+
+    sd.rows.forEach(function (row) {
+      if (row.row <= target.headerRow) return;
+      var tc = row.cells[target.treeCol];
+      if (!tc) return;
+      var id = normaliseTreeId(tc.text);
+      if (!id) return;
+      inventoryIds[id] = true;
+      var photo = photoMap[id];
+      if (!photo) return;
+      var rc = row.cells[target.remarkCol];
+      var existing = rc ? rc.text : "";
+      var d = decideRemark(existing, photo.conditions);
+      var entry = {
+        treeNo: id,
+        inventoryId: tc.text,
+        row: row.row,
+        existing: existing,
+        photo: photo.conditions,
+        result: d.value,
+        action: d.action,
+        removed: isRemovedOnly(photo.conditions),
+        dashes: []
+      };
+      if (!d.same) {
+        edits.push({ row: row, col: target.remarkCol, cell: rc, value: d.value, clear: d.value === "" });
+      }
+      if (entry.removed) {
+        dashKeys.forEach(function (k) {
+          var col = condCols[k].col;
+          var cell = row.cells[col];
+          var before = cell ? cell.text : "";
+          entry.dashes.push({ key: k, col: numToCol(col), before: before, after: "-", changed: before.trim() !== "-" });
+          if (before.trim() !== "-") edits.push({ row: row, col: col, cell: cell, value: "-" });
+        });
+      }
+      matched.push(entry);
+    });
+
+    // Build new sheet XML from edits (apply from end to start)
+    var replacements = [];
+    edits.forEach(function (ed) {
+      var ref = numToCol(ed.col) + ed.row.row;
+      if (ed.cell) {
+        replacements.push({ start: ed.cell.start, end: ed.cell.end, text: ed.clear ? clearCellXml(ed.cell.prefix, ed.cell.attrs, ref) : setCellInline(ed.cell.prefix, ed.cell.attrs, ref, ed.value) });
+      } else if (!ed.row.selfClosing) {
+        // insert new cell in column order
+        var cols = Object.keys(ed.row.cells).map(Number).sort(function (a, b) { return a - b; });
+        var next = null, prev = null;
+        cols.forEach(function (c) { if (c > ed.col && next == null) next = c; if (c < ed.col) prev = c; });
+        var newCell = '<c r="' + ref + '" t="inlineStr"><is><t' + (/^\s|\s$|\n/.test(ed.value) ? ' xml:space="preserve"' : "") + ">" + xmlEscape(ed.value) + "</t></is></c>";
+        if (next != null) {
+          var at = ed.row.cells[next].start;
+          replacements.push({ start: at, end: at, text: newCell });
+        } else if (prev != null) {
+          var at2 = ed.row.cells[prev].end;
+          replacements.push({ start: at2, end: at2, text: newCell });
+        } else {
+          // empty row content: insert before </row>
+          var closeAt = sd.xml.lastIndexOf("</", ed.row.end);
+          replacements.push({ start: closeAt, end: closeAt, text: newCell });
+        }
+      } else {
+        // self-closing row <row .../> : expand it
+        var rowXml = sd.xml.slice(ed.row.start, ed.row.end);
+        var opened = rowXml.replace(/\/>$/, ">");
+        var nc = '<c r="' + ref + '" t="inlineStr"><is><t>' + xmlEscape(ed.value) + "</t></is></c>";
+        replacements.push({ start: ed.row.start, end: ed.row.end, text: opened + nc + "</row>" });
+      }
+    });
+    replacements.sort(function (a, b) { return b.start - a.start; });
+    var xml = sd.xml;
+    replacements.forEach(function (rp) {
+      xml = xml.slice(0, rp.start) + rp.text + xml.slice(rp.end);
+    });
+
+    var unmatched = analysisRows.filter(function (r) { return !inventoryIds[r.treeNo]; }).map(function (r) {
+      return { treeNo: r.treeNo, conditions: r.conditions };
+    });
+    var counts = { matched: matched.length, written: 0, replaced: 0, cleared: 0, unchanged: 0, removedDashed: 0, dashCellsChanged: 0 };
+    matched.forEach(function (m) {
+      counts[m.action] = (counts[m.action] || 0) + 1;
+      if (m.removed) counts.removedDashed += 1;
+      m.dashes.forEach(function (x) { if (x.changed) counts.dashCellsChanged += 1; });
+    });
+
+    return {
+      sheetName: sd.name,
+      sheetPath: sd.path,
+      headerRow: target.headerRow,
+      treeCol: numToCol(target.treeCol),
+      remarkCol: numToCol(target.remarkCol),
+      conditionColumns: {
+        health: condCols.health ? numToCol(condCols.health.col) : "",
+        structure: condCols.structure ? numToCol(condCols.structure.col) : "",
+        form: condCols.form ? numToCol(condCols.form.col) : ""
+      },
+      matched: matched,
+      unmatched: unmatched,
+      unmatchedWithConditions: unmatched.filter(function (u) { return !!u.conditions; }),
+      unmatchedBlank: unmatched.filter(function (u) { return !u.conditions; }),
+      counts: counts,
+      newSheetXml: xml,
+      changed: edits.length
+    };
+  }
+
+  function buildRemarksWorkbook(wb, applied) {
+    var files = wb.files.map(function (f) {
+      if (f.name === applied.sheetPath) return { name: f.name, data: enc(applied.newSheetXml) };
+      return { name: f.name, data: f.data };
+    });
+    return zipStore(files);
+  }
+
+  function remarksOutputName(originalName) {
+    var base = String(originalName || "tree_inventory.xlsx").replace(/^.*[\/\\]/, "");
+    base = base.replace(/\.(xlsx|xlsm)$/i, "");
+    return sanitizeFilename(base + "_remarks") + ".xlsx";
+  }
+
+  root.TreeSchedule = {
+    parseText: parseText,
+    parseFilename: parseFilename,
+    extractFromLine: extractFromLine,
+    buildXlsx: buildXlsx,
+    defaultExportName: defaultExportName,
+    detectSiteName: detectSiteName,
+    pluraliseRemark: pluraliseRemark,
+    formatConditions: formatConditions,
+    openWorkbook: openWorkbook,
+    applyRemarks: applyRemarks,
+    buildRemarksWorkbook: buildRemarksWorkbook,
+    remarksOutputName: remarksOutputName,
+    normaliseTreeId: normaliseTreeId,
+    inflateRaw: inflateRaw,
+    readZip: readZip,
+    FILE_RE: FILE_RE
+  };
+})(typeof window !== "undefined" ? window : globalThis);
+
+  </script>
+  <script>
+(function () {
+  const T = window.TreeSchedule;
+  const $ = function (id) { return document.getElementById(id); };
+
+  const state = {
+    source: "",
+    result: null,
+    filter: "all",
+    query: ""
+  };
+
+  function sampleText() {
+    const el = $("sample-data");
+    if (!el) return "";
+    try {
+      const lines = JSON.parse(el.textContent);
+      return Array.isArray(lines) ? lines.join("\n") : String(el.textContent);
+    } catch (e) {
+      return el.textContent || "";
+    }
+  }
+
+  function setTab(name) {
+    document.querySelectorAll(".tab").forEach(function (btn) {
+      const on = btn.getAttribute("data-tab") === name;
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    document.querySelectorAll(".panel").forEach(function (p) {
+      p.hidden = p.id !== "panel-" + name;
+    });
+  }
+
+  function currentText() {
+    return $("path-input").value;
+  }
+
+  function analyze(text, opts) {
+    opts = opts || {};
+    const raw = text == null ? currentText() : text;
+    if (opts.fillInput) $("path-input").value = raw;
+    state.source = raw;
+    const result = T.parseText(raw);
+    state.result = result;
+    render(result);
+    if (state.workbook && result && result.treeCount) applyWorkbook();
+    else resetRemarksView();
+    if (opts.switchToPaste) setTab("paste");
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function flagLabel(flag) {
+    if (flag === "removed") return "Removed";
+    if (flag === "duplicate") return "Duplicate";
+    if (flag === "dead") return "Dead tree";
+    return "";
+  }
+
+  function matchesFilter(row, filter, q) {
+    if (filter === "has" && !row.conditions) return false;
+    if (filter === "none" && row.conditions) return false;
+    if (filter === "removed" && row.flag !== "removed") return false;
+    if (filter === "duplicate" && row.flag !== "duplicate") return false;
+    if (filter === "dead" && row.flag !== "dead") return false;
+    if (!q) return true;
+    const hay = (row.treeNo + " " + row.conditions + " " + row.files.join(" ")).toLowerCase();
+    return hay.indexOf(q) !== -1;
+  }
+
+  function render(result) {
+    const has = !!(result && (result.treeCount || result.unparsed.length || result.photoCount));
+    $("empty-state").hidden = has;
+    $("results").hidden = !has;
+    $("export-btn").disabled = !(result && result.treeCount);
+    if (!has) return;
+
+    $("stat-photos").textContent = String(result.photoCount);
+    $("stat-trees").textContent = String(result.treeCount);
+    $("stat-cond").textContent = String(result.withConditions);
+    $("stat-removed").textContent = String(result.removed);
+    $("stat-dup").textContent = String(result.duplicate);
+    $("stat-unparsed").textContent = String(result.unparsed.length);
+    $("stat-unparsed-wrap").classList.toggle("warn", result.unparsed.length > 0);
+
+    const q = state.query.trim().toLowerCase();
+    const rows = result.rows.filter(function (r) { return matchesFilter(r, state.filter, q); });
+    $("visible-count").textContent = rows.length === result.treeCount
+      ? ("共 " + result.treeCount + " 棵樹")
+      : ("顯示 " + rows.length + " / " + result.treeCount + " 棵樹");
+
+    const tb = $("table-body");
+    if (!rows.length) {
+      tb.innerHTML = "";
+      $("table-empty").hidden = false;
+    } else {
+      $("table-empty").hidden = true;
+      tb.innerHTML = rows.map(function (r) {
+        const cls = r.flag ? ' class="flag-' + r.flag + '"' : "";
+        const badge = r.flag ? '<span class="badge">' + esc(flagLabel(r.flag)) + "</span>" : "";
+        return "<tr" + cls + ">" +
+          '<td class="tree">' + esc(r.treeNo) + badge + "</td>" +
+          '<td class="cond">' + esc(r.conditions) + "</td>" +
+          '<td class="count">' + r.photoCount + "</td>" +
+          '<td class="files">' + esc(r.files.join("\n")) + "</td>" +
+          "</tr>";
+      }).join("");
+    }
+
+    const up = $("unparsed");
+    if (result.unparsed.length) {
+      up.hidden = false;
+      $("unparsed-list").innerHTML = result.unparsed.map(function (u) {
+        return "<li>第 " + u.lineNo + " 行：" + esc(u.text) + "</li>";
+      }).join("");
+    } else {
+      up.hidden = true;
+      $("unparsed-list").innerHTML = "";
+    }
+
+    $("site-line").textContent = result.site
+      ? ("偵測到工地資料夾：" + result.site + "。匯出檔名預設為「" + result.exportName + "」。")
+      : ("匯出檔名預設為「" + result.exportName + "」。");
+  }
+
+  function exportXlsx() {
+    if (!state.result || !state.result.treeCount) return;
+    const bytes = T.buildXlsx(state.result);
+    const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = state.result.exportName || "樹木日程.xlsx";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || "")); };
+      reader.onerror = function () { reject(reader.error); };
+      reader.readAsText(file);
+    });
+  }
+
+  async function loadFiles(fileList) {
+    const all = Array.prototype.slice.call(fileList || []);
+    const xl = all.filter(isXlsx);
+    if (xl.length) { loadWorkbookFile(xl[0]); }
+    const files = all.filter(function (f) { return !isXlsx(f); });
+    if (!files.length) return;
+    const texts = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const name = f.name || "";
+      if (/\.(txt|csv|log|tsv)$/i.test(name) || (f.type && /text|json|csv/.test(f.type)) || !f.type) {
+        texts.push(await readFile(f));
+      } else if (/\.(jpe?g|png|heic|webp|gif|tif{1,2}|bmp)$/i.test(name)) {
+        texts.push(name);
+      } else {
+        texts.push(await readFile(f));
+      }
+    }
+    const merged = texts.join("\n");
+    analyze(merged, { fillInput: true, switchToPaste: true });
+    setTab("paste");
+  }
+
+
+  /* ---- write analysed conditions into an existing workbook's Remarks ---- */
+  const rm = { workbook: null, applied: null, name: "", filter: "changed" };
+  state.workbook = null;
+
+  function rmStatus(msg, isError) {
+    const el = $("rm-status");
+    el.textContent = msg;
+    el.classList.toggle("error", !!isError);
+  }
+
+  function resetRemarksView() {
+    if (!$("rm-result")) return;
+    $("rm-result").hidden = true;
+    rm.applied = null;
+    if (!rm.workbook) rmStatus("尚未選擇 Excel 檔案。");
+  }
+
+  const RM_LABELS = {
+    written: "已寫入",
+    replaced: "已取代原有文字",
+    cleared: "已清除（相片無狀況）",
+    unchanged: "不變（已相同）"
+  };
+  const DASH_NAMES = { health: "Health", structure: "Structure", form: "Form" };
+
+  function rmChanged(m) {
+    return m.action !== "unchanged" || m.dashes.some(function (x) { return x.changed; });
+  }
+
+  function renderRemarks() {
+    const ap = rm.applied;
+    if (!ap) return;
+    $("rm-result").hidden = false;
+    const c = ap.counts;
+    const cc = ap.conditionColumns || {};
+    $("rm-target").textContent = "檔案：" + rm.name + "　工作表：" + ap.sheetName + "　標題列：第 " + ap.headerRow + " 列　Tree No. 欄：" + ap.treeCol + "　Remarks 欄：" + ap.remarkCol +
+      "　Health 欄：" + (cc.health || "無") + "　Structure 欄：" + (cc.structure || "無") + "　Form 欄：" + (cc.form || "無");
+    $("rm-matched").textContent = String(c.matched);
+    $("rm-written").textContent = String((c.written || 0) + (c.replaced || 0) + (c.cleared || 0));
+    $("rm-unchanged").textContent = String(c.unchanged || 0);
+    $("rm-unmatched").textContent = String(ap.unmatched.length);
+    $("rm-filename").textContent = "下載檔名：" + T.remarksOutputName(rm.name);
+
+    const rows = rm.filter === "all" ? ap.matched : ap.matched.filter(rmChanged);
+    $("rm-empty").hidden = rows.length > 0;
+    $("rm-body").innerHTML = rows.map(function (m) {
+      const tagCls = (m.action === "written" || m.action === "replaced") ? "tag-written" : (m.action === "unchanged" ? "tag-unchanged" : "tag-blank");
+      const dashText = m.removed
+        ? (m.dashes.length ? m.dashes.map(function (x) { return DASH_NAMES[x.key] + "（" + x.col + "）：" + (x.before || "空白") + " → -"; }).join("；") : "找不到 Health / Structure / Form 欄")
+        : "";
+      return "<tr>" +
+        '<td class="tree">' + esc(m.treeNo) + "</td>" +
+        "<td>" + esc(m.inventoryId) + "（第 " + m.row + " 列）</td>" +
+        '<td class="cond">' + esc(m.existing) + "</td>" +
+        '<td class="cond">' + esc(m.photo) + "</td>" +
+        '<td class="cond">' + esc(m.result) + "</td>" +
+        '<td class="cond">' + esc(dashText) + "</td>" +
+        '<td><span class="tag ' + tagCls + '">' + esc(RM_LABELS[m.action] || m.action) + "</span></td>" +
+        "</tr>";
+    }).join("");
+
+    const withC = ap.unmatchedWithConditions;
+    const blank = ap.unmatchedBlank;
+    $("rm-unmatched-list").innerHTML = withC.length
+      ? withC.map(function (u) { return "<li><b>" + esc(u.treeNo) + "</b>：" + esc(u.conditions) + "</li>"; }).join("")
+      : "<li>沒有（有狀況的相片樹號全部配對到清單）</li>";
+    $("rm-unmatched-blank").textContent = blank.length
+      ? ("另有 " + blank.length + " 個相片樹號不在清單內，但它們沒有狀況：" + blank.map(function (u) { return u.treeNo; }).join(", "))
+      : "";
+  }
+
+  function applyWorkbook() {
+    if (!rm.workbook || !state.result || !state.result.treeCount) return;
+    try {
+      rm.applied = T.applyRemarks(rm.workbook, state.result.rows);
+      renderRemarks();
+      const c = rm.applied.counts;
+      rmStatus("已分析「" + rm.name + "」：配對 " + c.matched + " 棵；Remarks 寫入 " + (c.written || 0) + " 棵、取代 " + (c.replaced || 0) + " 棵、清除 " + (c.cleared || 0) + " 棵、不變 " + (c.unchanged || 0) + " 棵；Removed 樹 " + (c.removedDashed || 0) + " 棵會將 Health / Structure / Form 設為「-」。按「下載已寫入 Remarks 的 Excel」儲存。");
+    } catch (e) {
+      rm.applied = null;
+      $("rm-result").hidden = true;
+      rmStatus("無法寫入：" + (e && e.message ? e.message : e), true);
+    }
+  }
+
+  async function loadWorkbookFile(file) {
+    if (!file) return;
+    if (!/\.xlsx$/i.test(file.name || "")) {
+      rmStatus("請選擇 .xlsx 格式的 Excel 檔案（.xls 請先另存為 .xlsx）。", true);
+      return;
+    }
+    rmStatus("正在讀取「" + file.name + "」…");
+    try {
+      const buf = await file.arrayBuffer();
+      rm.workbook = await T.openWorkbook(buf);
+      state.workbook = rm.workbook;
+      rm.name = file.name;
+      if (!state.result || !state.result.treeCount) {
+        rmStatus("已讀取「" + file.name + "」。請先分析相片路徑，之後會自動配對。");
+        return;
+      }
+      applyWorkbook();
+    } catch (e) {
+      rm.workbook = null;
+      state.workbook = null;
+      rm.applied = null;
+      $("rm-result").hidden = true;
+      rmStatus("無法讀取 Excel：" + (e && e.message ? e.message : e), true);
+    }
+  }
+
+  function downloadRemarks() {
+    if (!rm.workbook || !rm.applied) return;
+    const bytes = T.buildRemarksWorkbook(rm.workbook, rm.applied);
+    const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = T.remarksOutputName(rm.name);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function isXlsx(file) { return /\.xlsx$/i.test((file && file.name) || ""); }
+
+  function bindRemarks() {
+    $("pick-xlsx-btn").addEventListener("click", function () { $("xlsx-input").click(); });
+    $("xlsx-input").addEventListener("change", function (e) {
+      loadWorkbookFile(e.target.files && e.target.files[0]);
+      e.target.value = "";
+    });
+    $("rm-download-btn").addEventListener("click", downloadRemarks);
+    const drop = $("xlsx-drop");
+    ["dragenter", "dragover"].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); drop.classList.add("dragover"); });
+    });
+    drop.addEventListener("dragleave", function (e) { e.preventDefault(); drop.classList.remove("dragover"); });
+    drop.addEventListener("drop", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      drop.classList.remove("dragover");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) loadWorkbookFile(e.dataTransfer.files[0]);
+    });
+    document.querySelectorAll("[data-rmfilter]").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        rm.filter = chip.getAttribute("data-rmfilter");
+        document.querySelectorAll("[data-rmfilter]").forEach(function (c) {
+          c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+        });
+        renderRemarks();
+      });
+    });
+    // Route .xlsx files dropped anywhere, or chosen in the path-file picker, to the Remarks import.
+    document.addEventListener("drop", function (e) {
+      const files = e.dataTransfer && e.dataTransfer.files ? Array.prototype.slice.call(e.dataTransfer.files) : [];
+      const xl = files.filter(isXlsx);
+      if (!xl.length) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      loadWorkbookFile(xl[0]);
+    }, true);
+  }
+
+  function bind() {
+    bindRemarks();
+    document.querySelectorAll(".tab").forEach(function (btn) {
+      btn.addEventListener("click", function () { setTab(btn.getAttribute("data-tab")); });
+    });
+    $("analyze-btn").addEventListener("click", function () { analyze(currentText()); });
+    $("clear-btn").addEventListener("click", function () {
+      $("path-input").value = "";
+      state.result = null;
+      state.source = "";
+      render(null);
+      resetRemarksView();
+      $("path-input").focus();
+    });
+    $("load-sample-btn").addEventListener("click", function () {
+      analyze(sampleText(), { fillInput: true });
+    });
+    $("sample-go").addEventListener("click", function () {
+      analyze(sampleText(), { fillInput: true, switchToPaste: true });
+    });
+    $("export-btn").addEventListener("click", exportXlsx);
+    $("file-input").addEventListener("change", function (e) {
+      loadFiles(e.target.files).catch(function (err) { alert("無法讀取檔案：" + (err && err.message ? err.message : err)); });
+    });
+    $("pick-file-btn").addEventListener("click", function () { $("file-input").click(); });
+
+    const drop = $("drop-zone");
+    ["dragenter", "dragover"].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        drop.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (ev === "dragleave") drop.classList.remove("dragover");
+      });
+    });
+    drop.addEventListener("drop", function (e) {
+      drop.classList.remove("dragover");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        loadFiles(e.dataTransfer.files).catch(function (err) { alert("無法讀取檔案：" + (err && err.message ? err.message : err)); });
+      } else if (e.dataTransfer) {
+        const txt = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("text");
+        if (txt) analyze(txt, { fillInput: true, switchToPaste: true });
+      }
+    });
+
+    document.addEventListener("dragover", function (e) {
+      if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") !== -1) e.preventDefault();
+    });
+    document.addEventListener("drop", function (e) {
+      if (e.target && drop.contains(e.target)) return;
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        e.preventDefault();
+        loadFiles(e.dataTransfer.files).catch(function (err) { alert("無法讀取檔案：" + (err && err.message ? err.message : err)); });
+      }
+    });
+
+    document.querySelectorAll(".chip").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        state.filter = chip.getAttribute("data-filter");
+        document.querySelectorAll(".chip").forEach(function (c) {
+          c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+        });
+        if (state.result) render(state.result);
+      });
+    });
+    $("search-input").addEventListener("input", function (e) {
+      state.query = e.target.value;
+      if (state.result) render(state.result);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bind);
+  } else {
+    bind();
+  }
+})();
+
+  </script>
+</body>
+</html>
