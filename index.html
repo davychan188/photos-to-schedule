@@ -1622,33 +1622,38 @@ footer.note {
   }
 
   // Health / Structure / Form only from header-band cells — never from data remarks.
-  function locateConditionColumns(sd, headerRow, remarkCol) {
+  // Health / Structure / Form are detected only from named header cells in the header band.
+  // Bare "H", "S" and "F" are NOT condition headers: H and S are commonly Height and Spread.
+  function locateConditionColumns(sd, headerRow, remarkCol, treeCol) {
     var found = { health: null, structure: null, form: null };
     function consider(key, col, row, text) {
       if (remarkCol != null && col === remarkCol) return;
       var dist = Math.abs(row - headerRow);
       if (!found[key] || dist < found[key].dist) found[key] = { col: col, row: row, dist: dist, header: text };
     }
+    // Header band: up to 2 rows above and 2 rows below the detected header row,
+    // but never into data rows (first row below the header that holds a tree id).
     var lo = Math.max(1, headerRow - 2);
-    var hiWord = headerRow + 2;
-    var hiLetter = headerRow;
+    var hi = headerRow + 2;
+    if (treeCol != null) {
+      sd.rows.forEach(function (row) {
+        if (row.row <= headerRow || row.row > hi) return;
+        var tc = row.cells[treeCol];
+        if (tc && normaliseTreeId(tc.text)) hi = Math.min(hi, row.row - 1);
+      });
+    }
     sd.rows.forEach(function (row) {
-      if (row.row < lo || row.row > hiWord) return;
+      if (row.row < lo || row.row > hi) return;
       Object.keys(row.cells).forEach(function (c) {
         var text = String(row.cells[c].text || '');
-        var raw = text.replace(/\s+/g, ' ').trim();
         var h = headerText(text);
         if (!h) return;
         var col = Number(c);
-        var compact = h.replace(/[\s.:：*]+$/g, '');
-        var onLetterBand = row.row <= hiLetter;
+        var compact = h.replace(/[s.:：*]+$/g, '');
+        if (compact === 'h' || compact === 's' || compact === 'f') return;
         if (h.indexOf('health') !== -1) consider('health', col, row.row, text);
-        else if (onLetterBand && (raw === 'H' || compact === 'h')) consider('health', col, row.row, text);
         if (h.indexOf('structur') !== -1) consider('structure', col, row.row, text);
-        else if (onLetterBand && (raw === 'S' || compact === 's')) consider('structure', col, row.row, text);
         if (compact === 'form' || compact === 'tree form' || compact.indexOf('tree condition') === 0) {
-          consider('form', col, row.row, text);
-        } else if (onLetterBand && raw === 'F') {
           consider('form', col, row.row, text);
         }
       });
@@ -1661,6 +1666,7 @@ footer.note {
     });
     return found;
   }
+
   function isRemovedOnly(conditions) {
     return String(conditions || "").trim().toLowerCase() === "removed";
   }
@@ -2283,7 +2289,7 @@ footer.note {
     var matched = [];
     var edits = headerEdits.slice();
     var inventoryIds = Object.create(null);
-    var condCols = locateConditionColumns(sd, target.headerRow, target.remarkCol);
+    var condCols = locateConditionColumns(sd, target.headerRow, target.remarkCol, target.treeCol);
     var dashKeys = ["health", "structure", "form"].filter(function (k) {
       return !!condCols[k] && condCols[k].col !== target.remarkCol;
     });
